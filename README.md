@@ -1,9 +1,14 @@
-# Simple App Screen Baker
+# Simple App Screen Baker (https://screenbaker.app/)
 
 ## 개요
 
 - 앱 SS → App Store·Google Play용 PNG/ZIP
 - Web UI 편집 · 로컬 처리
+
+![alt text](docs/screen-baker-cover.png)
+![alt text](docs/screen-baker-01-upload.png)
+![alt text](docs/screen-baker-02-design.png)
+![alt text](docs/screen-baker-03-export.png)
 
 ## 기술스택
 

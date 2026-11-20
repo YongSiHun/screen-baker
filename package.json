@@ -2,6 +2,7 @@
   "name": "simple-app-screen-baker",
   "private": false,
   "version": "1.0.0",
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
