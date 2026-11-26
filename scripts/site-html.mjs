@@ -1,8 +1,5 @@
 import { loadEnv } from 'vite';
 
-export const ADSENSE_SRC =
-  'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7225723390864149';
-
 export function siteOrigin(value) {
   const isUnset = !value;
 
@@ -26,25 +23,15 @@ export function siteOrigin(value) {
 }
 
 export function siteHtml() {
-  let production = false;
   let origin;
 
   return {
     name: 'site-html',
     configResolved(config) {
-      production = config.command === 'build' && config.isProduction;
       origin = siteOrigin(loadEnv(config.mode, config.root, '').SITE_URL);
     },
     transformIndexHtml(html) {
       const tags = [];
-
-      if (production) {
-        tags.push({
-          tag: 'script',
-          attrs: { async: true, src: ADSENSE_SRC, crossorigin: 'anonymous' },
-          injectTo: 'head',
-        });
-      }
 
       if (origin) {
         tags.push({

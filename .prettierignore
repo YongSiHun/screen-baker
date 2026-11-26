@@ -12,3 +12,6 @@ package-lock.json
 yarn.lock
 *.tsbuildinfo
 *.log
+
+# Preserve intentionally malformed hostile HTML for sanitizer regression tests.
+tests/fixtures/design/malicious.html

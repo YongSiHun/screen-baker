@@ -1,0 +1,347 @@
+﻿import { before, after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { browser } from './browser-helper.mjs';
+let b;
+let server;
+const origin = 'http://127.0.0.1:5189';
+const fixture = await readFile(
+  new URL('./fixtures/design/layout.html', import.meta.url),
+  'utf8',
+);
+const malicious = await readFile(
+  new URL('./fixtures/design/malicious.html', import.meta.url),
+  'utf8',
+);
+const run = (body) => b.evaluate(`(async()=>{${body}})()`);
+const wait = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+async function until(expression) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const isAwaitBEvaluateExpression1 = await b.evaluate(expression);
+
+    if (isAwaitBEvaluateExpression1) {
+      return;
+    }
+
+    await wait(100);
+  }
+
+  throw new Error('Timed out waiting for: ' + expression);
+}
+
+before(async () => {
+  server = spawn(
+    process.execPath,
+    [
+      'node_modules/vite/bin/vite.js',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '5189',
+      '--strictPort',
+    ],
+    { stdio: 'ignore', windowsHide: true },
+  );
+
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const isAwaitFetchOriginOk2 = (await fetch(origin)).ok;
+
+      if (isAwaitFetchOriginOk2) {
+        break;
+      }
+    } catch {
+      /* server startup */
+    }
+
+    await wait(100);
+  }
+
+  b = await browser();
+  await b.send('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 1000,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await b.send('Page.navigate', { url: origin + '/design' });
+  await until(`!!document.querySelector('.design-welcome')`);
+  await run(`
+    const {DesignSession}=await import('/src/features/design-editor/services/session.ts');
+    const model=await import('/src/features/design-editor/services/document.ts');
+    window.model=model; window.session=new DesignSession(()=>{});
+    const result=session.open(${JSON.stringify(fixture)},'fixture.html');
+    const frame=document.createElement('iframe'); frame.sandbox='allow-same-origin'; frame.width='1440';frame.height='900'; frame.srcdoc=result.html;
+    await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame)});
+    session.attach(frame.contentDocument);window.frame=frame;
+    window.scope={scope:'element',className:'',responsive:false,width:1440};
+    window.id=()=>model.nodeId(session.document.querySelector('#first'));
+    window.color=(selector)=>session.document.defaultView.getComputedStyle(session.document.querySelector(selector)).color;
+  `);
+});
+after(async () => {
+  await b?.close();
+  server?.kill();
+});
+describe('real browser HTML design editing', () => {
+  it('keeps nested DOM, flex, grid, pseudo elements, SVG and embedded images', async () => {
+    const result = await run(
+      `const d=session.document;return {count:model.layers(d).length,unit:d.querySelector('style').textContent.includes('12rem'),flex:d.defaultView.getComputedStyle(d.querySelector('.row')).display,grid:d.defaultView.getComputedStyle(d.querySelector('.grid')).display,pseudo:d.defaultView.getComputedStyle(d.querySelector('.card'),'::before').content,svg:!!d.querySelector('svg circle'),image:d.querySelector('img').complete};`,
+    );
+    assert.ok(result.count > 15);
+    assert.equal(result.unit, true);
+    assert.equal(result.flex, 'flex');
+    assert.equal(result.grid, 'grid');
+    assert.equal(result.pseudo, '"•"');
+    assert.equal(result.svg, true);
+    assert.equal(result.image, true);
+  });
+  it('separates individual and class styles, including original important inline CSS', async () => {
+    const individual = await run(
+      `session.style([id()],'color','red',scope);return [color('#first'),color('#second')];`,
+    );
+    assert.deepEqual(individual, ['rgb(255, 0, 0)', 'rgb(0, 128, 0)']);
+    const shared = await run(
+      `session.reset();session.style([id()],'color','purple',{...scope,scope:'class',className:'card'});return [color('#first'),color('#second')];`,
+    );
+    assert.deepEqual(shared, ['rgb(128, 0, 128)', 'rgb(128, 0, 128)']);
+  });
+  it('groups continuous edits and restores document snapshots using undo and redo', async () => {
+    const result = await run(
+      `session.reset();const before=session.past.length;session.begin();session.style([id()],'width','15rem',scope);session.style([id()],'width','18rem',scope);session.end();const grouped=session.past.length-before;session.undo();const undone=session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).width;session.redo();return {grouped,undone,redone:session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).width};`,
+    );
+    assert.equal(result.grouped, 1);
+    assert.equal(result.undone, '192px');
+    assert.equal(result.redone, '288px');
+  });
+  it('preserves child markup during direct text editing', async () => {
+    const result = await run(
+      `session.reset();const p=session.document.querySelector('p');session.text(model.nodeId(p),'Changed ');const inputId=session.add('input');session.text(inputId,'Entered text');return {text:p.textContent,child:p.querySelector('strong')?.textContent,input:model.elementById(session.document,inputId).value};`,
+    );
+    assert.equal(result.child, 'nested');
+    assert.equal(result.input, 'Entered text');
+    assert.match(result.text, /Changed/);
+  });
+  it('duplicates and pastes edited styling with fresh internal identifiers', async () => {
+    const result = await run(
+      `session.reset();session.style([id()],'background-color','red',scope);const [duplicate]=session.duplicate([id()]);const clone=model.elementById(session.document,duplicate);session.copy([id()]);const [pasted]=session.paste(model.nodeId(session.document.querySelector('main')));const paste=model.elementById(session.document,pasted);return {fresh:duplicate!==id()&&pasted!==duplicate,clone:session.document.defaultView.getComputedStyle(clone).backgroundColor,paste:session.document.defaultView.getComputedStyle(paste).backgroundColor};`,
+    );
+    assert.equal(result.fresh, true);
+    assert.equal(result.clone, 'rgb(255, 0, 0)');
+    assert.equal(result.paste, 'rgb(255, 0, 0)');
+  });
+  it('adds, reparents, reorders, removes and undoes structural changes', async () => {
+    const result = await run(
+      `session.reset();const added=session.add('button');session.reparent([added],id());const node=model.elementById(session.document,added);const parent=node.parentElement.id;session.reorder([added],-1);const first=node.parentElement.firstElementChild===node;session.remove([added]);const removed=!model.elementById(session.document,added);session.undo();return {parent,first,removed,restored:!!model.elementById(session.document,added)};`,
+    );
+    assert.deepEqual(result, {
+      parent: 'first',
+      first: false,
+      removed: true,
+      restored: true,
+    });
+  });
+  it('updates variables and keeps existing responsive media rules', async () => {
+    const result = await run(
+      `session.reset();session.variable('--brand','#ff0000');const themed=color('#first');frame.width='375';await new Promise(r=>setTimeout(r,80));session.style([id()],'width','80%',{...scope,responsive:true,width:375});session.style([id()],'width','20rem',scope);const mobile=session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).width;const media=model.responsiveMedia(session.document,375);frame.width='1440';await new Promise(r=>setTimeout(r,80));const desktop=session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).width;return {themed,mobile,desktop,media};`,
+    );
+    assert.equal(result.themed, 'rgb(255, 0, 0)');
+    assert.notEqual(result.mobile, '320px');
+    assert.equal(result.desktop, '320px');
+    assert.equal(result.media, '(max-width: 600px)');
+  });
+  it('exports standalone HTML, removes editor attributes and reimports edited styles', async () => {
+    const result = await run(
+      `session.reset();session.style([id()],'border-radius','2rem',scope);const output=session.html();const parser=await import('/src/features/design-editor/services/security.ts');const sanitized=parser.parseHtml(output);const next=document.createElement('iframe');next.sandbox='allow-same-origin';next.srcdoc=sanitized.html;await new Promise(resolve=>{next.onload=resolve;document.body.append(next)});const radius=next.contentWindow.getComputedStyle(next.contentDocument.querySelector('#first')).borderRadius;next.remove();return {clean:!output.includes('data-sb-'),responsive:output.includes('@media'),embedded:output.includes('data:image/png'),radius};`,
+    );
+    assert.deepEqual(result, {
+      clean: true,
+      responsive: true,
+      embedded: true,
+      radius: '32px',
+    });
+  });
+  it('produces PNG and JPEG images with requested dimensions and transparency', async () => {
+    const result = await run(
+      `session.reset();const {rasterize}=await import('/src/features/design-editor/services/export.ts');const options={format:'png',full:false,scale:2,transparent:true,quality:.8,width:375,height:240};frame.width='375';session.document.body.style.background='transparent';const png=await rasterize(session.document,options);const jpeg=await rasterize(session.document,{...options,format:'jpeg',scale:1});const p=await createImageBitmap(png);const j=await createImageBitmap(jpeg);const canvas=new OffscreenCanvas(p.width,p.height);const ctx=canvas.getContext('2d');ctx.drawImage(p,0,0);const alpha=ctx.getImageData(p.width-1,p.height-1,1,1).data[3];const result={png:png.type,jpeg:jpeg.type,pngWidth:p.width,pngHeight:p.height,jpegWidth:j.width,size:png.size,alpha};p.close();j.close();frame.width='1440';return result;`,
+    );
+    assert.equal(result.png, 'image/png');
+    assert.equal(result.jpeg, 'image/jpeg');
+    assert.equal(result.pngWidth, 750);
+    assert.equal(result.pngHeight, 480);
+    assert.equal(result.jpegWidth, 375);
+    assert.ok(result.size > 1000);
+    assert.equal(result.alpha, 0);
+  });
+  it('blocks hostile scripts, SVG handlers, navigation and resource loading', async () => {
+    const result = await run(
+      `window.__designAttack=false;const {parseHtml}=await import('/src/features/design-editor/services/security.ts');const sanitized=parseHtml(${JSON.stringify(malicious)});const hostile=document.createElement('iframe');hostile.sandbox='allow-same-origin';hostile.srcdoc=sanitized.html;await new Promise(resolve=>{hostile.onload=resolve;document.body.append(hostile)});await new Promise(r=>setTimeout(r,150));const d=hostile.contentDocument;const result={attack:window.__designAttack,banned:d.querySelectorAll('script,iframe,object,embed,link,base,foreignObject').length,handler:d.querySelectorAll('[onload],[onerror],[srcset],[action],[formaction]').length,html:sanitized.html,warnings:sanitized.warnings.length};hostile.remove();return result;`,
+    );
+    assert.equal(result.attack, false);
+    assert.equal(result.banned, 0);
+    assert.equal(result.handler, 0);
+    assert.ok(result.warnings > 0);
+    assert.ok(!result.html.includes('https://design-attacker.invalid'));
+    const requests = b.events.filter(
+      (event) =>
+        event.method === 'Network.requestWillBeSent' &&
+        event.params.request.url.includes('design-attacker.invalid'),
+    );
+    assert.equal(
+      requests.length,
+      0,
+      'sanitization must prevent even attempted external requests',
+    );
+  });
+  it('opens a file through the editor UI and synchronizes canvas and layer selection', async () => {
+    await run(
+      `frame.remove();const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(fixture)}],'ui-fixture.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
+    );
+    await until(
+      `document.querySelector('.design-filename')?.textContent==='ui-fixture.html' && !!document.querySelector('iframe')?.contentDocument.querySelector('#first')`,
+    );
+    await run(
+      `const el=document.querySelector('iframe').contentDocument.querySelector('#first');el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,clientX:40,clientY:120}));el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,clientX:40,clientY:120}));`,
+    );
+    await until(`!!document.querySelector('.selection-box')`);
+    assert.equal(
+      await b.evaluate(`document.querySelector('#design-width').value`),
+      '12rem',
+    );
+    assert.equal(
+      await b.evaluate(`document.querySelectorAll('.layer-row.active').length`),
+      1,
+    );
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').sandbox.contains('allow-scripts')`,
+      ),
+      false,
+    );
+  });
+  it('keeps original important values outside responsive edits and restores their priority on reset', async () => {
+    const result = await run(
+      `const {DesignSession}=await import('/src/features/design-editor/services/session.ts');const custom=new DesignSession(()=>{});const temp=document.createElement('iframe');temp.width='375';temp.srcdoc=custom.open('<style>#a {color:blue!important}</style><p id="a" style="color:green!important">Priority</p>','priority.html').html;await new Promise(r=>{temp.onload=r;document.body.append(temp)});custom.attach(temp.contentDocument);const el=custom.document.querySelector('#a');const customId=model.nodeId(el);custom.style([customId],'color','red',{...scope,width:375,responsive:true});const mobile=temp.contentWindow.getComputedStyle(el).color;temp.width='1440';await new Promise(r=>setTimeout(r,80));const desktop=temp.contentWindow.getComputedStyle(el).color;custom.style([customId],'color','',{...scope,width:375,responsive:true});const restored=el.style.getPropertyPriority('color');temp.remove();return {mobile,desktop,restored};`,
+    );
+    assert.deepEqual(result, {
+      mobile: 'rgb(255, 0, 0)',
+      desktop: 'rgb(0, 128, 0)',
+      restored: 'important',
+    });
+  });
+  it('resizes through a real pointer gesture and undoes once through keyboard shortcuts', async () => {
+    const rect = await b.evaluate(
+      `(()=>{const r=document.querySelector('.resize-handle.se').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`,
+    );
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: rect.x,
+      y: rect.y,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      buttons: 1,
+      x: rect.x,
+      y: rect.y,
+      button: 'left',
+      clickCount: 1,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: rect.x + 26,
+      y: rect.y + 13,
+      buttons: 1,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      buttons: 0,
+      x: rect.x + 26,
+      y: rect.y + 13,
+      button: 'left',
+      clickCount: 1,
+    });
+    await wait(120);
+    const width = await b.evaluate(
+      `document.querySelector('iframe').contentWindow.getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('#first')).width`,
+    );
+    assert.equal(width, '232px');
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'z',
+      code: 'KeyZ',
+      modifiers: 2,
+    });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'z',
+      code: 'KeyZ',
+      modifiers: 2,
+    });
+    await until(
+      `document.querySelector('iframe').contentWindow.getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('#first')).width==='192px'`,
+    );
+    assert.equal(
+      await b.evaluate(`document.querySelector('#design-width').value`),
+      '12rem',
+    );
+  });
+  it('accepts safe SVG data images and rejects active SVG data payloads', async () => {
+    const result = await run(
+      `const {safeResource}=await import('/src/features/design-editor/services/security.ts');const good='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="red"/></svg>');const bad='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>');return {good:safeResource(good),bad:safeResource(bad)};`,
+    );
+    assert.deepEqual(result, { good: true, bad: false });
+  });
+  it('moves an explicitly free-positioned component through real pointer events', async () => {
+    await run(
+      `[...document.querySelectorAll('.design-inspector button')].find(button=>button.textContent.includes('자유 배치로 전환')).click();`,
+    );
+    await wait(80);
+    const point = await b.evaluate(
+      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');const r=el.getBoundingClientRect();const v=f.getBoundingClientRect();return {x:v.left+(r.left+15)*.65,y:v.top+(r.top+15)*.65,left:parseFloat(f.contentWindow.getComputedStyle(el).left)}})()`,
+    );
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: point.x,
+      y: point.y,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: point.x,
+      y: point.y,
+      button: 'left',
+      buttons: 1,
+      clickCount: 1,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: point.x + 26,
+      y: point.y + 13,
+      buttons: 1,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: point.x + 26,
+      y: point.y + 13,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    });
+    const result = await b.evaluate(
+      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');return {left:parseFloat(f.contentWindow.getComputedStyle(el).left),position:f.contentWindow.getComputedStyle(el).position}})()`,
+    );
+    assert.equal(result.position, 'absolute');
+    assert.ok(Math.abs(result.left - point.left - 40) < 1);
+  });
+  it('supports direct home, screenshot and design routes without losing screenshot controls', async () => {
+    const result = await run(
+      `const route=document.createElement('iframe');route.width='1440';route.height='900';const visit=async(path)=>{route.src=location.origin+path;await new Promise(resolve=>{route.onload=resolve;document.body.append(route)});for(let i=0;i<100;i++){if(route.contentDocument.querySelector('#root')?.children.length)break;await new Promise(r=>setTimeout(r,30));}};await visit('/');const links=[...route.contentDocument.querySelectorAll('.home-tool')].map(link=>link.getAttribute('href'));await visit('/screenshot');const screenshot=!!route.contentDocument.querySelector('.editor .preset-select select')&&!!route.contentDocument.querySelector('.editor input[type="file"]');await visit('/design');const design=!!route.contentDocument.querySelector('.design-welcome');route.remove();return {links,screenshot,design};`,
+    );
+    assert.deepEqual(result, {
+      links: ['/screenshot', '/design'],
+      screenshot: true,
+      design: true,
+    });
+  });
+});

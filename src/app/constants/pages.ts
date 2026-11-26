@@ -1,7 +1,9 @@
 import { GUIDE_ARTICLES } from '../../features/info/content/guides';
 
 export const PAGE_TITLES: Record<string, string> = {
-  '/': '앱 스크린샷 PNG·ZIP 제작 도구',
+  '/': '스크린샷 제작과 HTML 화면 디자인',
+  '/screenshot': '앱 스크린샷 PNG·ZIP 제작 도구',
+  '/design': 'HTML 화면 디자인 편집기',
   '/editor': '앱 스크린샷 PNG·ZIP 제작 도구',
   '/about': '서비스 소개',
   '/guide': '앱 스크린샷 사용 가이드',
@@ -15,7 +17,11 @@ export const PAGE_TITLES: Record<string, string> = {
   '/terms': '이용약관',
 };
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
-  '/': '브라우저에서 앱 스크린샷을 업로드하고 템플릿과 설명 문구를 편집해 PNG 또는 ZIP으로 다운로드하세요.',
+  '/': '앱 스크린샷 제작과 HTML 화면 디자인을 브라우저에서 시작하세요.',
+  '/screenshot':
+    '브라우저에서 앱 스크린샷을 업로드하고 템플릿과 설명 문구를 편집해 PNG 또는 ZIP으로 다운로드하세요.',
+  '/design':
+    '단일 HTML 파일을 열고 요소별 디자인을 편집해 HTML, PNG, JPEG로 내보내세요.',
   '/about':
     '앱 화면에 문구와 디자인을 더해 소개 이미지를 만들어보세요. 무료로 이용할 수 있는 Simple App Screen Baker를 소개합니다.',
   '/guide':
@@ -39,5 +45,5 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
 };
 
 export const INFO_PAGE_PATHS = Object.keys(PAGE_TITLES).filter(
-  (path) => path !== '/' && path !== '/editor',
+  (path) => !['/', '/editor', '/screenshot', '/design'].includes(path),
 );

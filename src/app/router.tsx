@@ -1,3 +1,4 @@
+import { syncAdvertising } from './services/advertising';
 import { syncPageMetadata } from './services/pageMetadata';
 import {
   createBrowserRouter,
@@ -9,6 +10,8 @@ import {
 import { useEffect } from 'react';
 import { SiteLayout } from '../core/components/SiteLayout';
 import { EditorPage } from '../features/editor/screens/EditorPage';
+import { HomePage } from '../pages/home/HomePage';
+import { DesignPage } from '../features/design-editor/components/DesignPage';
 import { INFO_ROUTES } from '../features/info/routes';
 /** 경로별 메타·스크롤 갱신 */
 function Root() {
@@ -26,6 +29,7 @@ function Root() {
   }, [pathname, hash]);
   useEffect(() => {
     syncPageMetadata(pathname);
+    syncAdvertising(pathname);
   }, [pathname]);
 
   return <Outlet />;
@@ -69,8 +73,10 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: '/', element: <EditorPage /> },
-      { path: '/editor', element: <Navigate to="/" replace /> },
+      { path: '/', element: <HomePage /> },
+      { path: '/screenshot', element: <EditorPage /> },
+      { path: '/design', element: <DesignPage /> },
+      { path: '/editor', element: <Navigate to="/screenshot" replace /> },
     ],
   },
 ]);

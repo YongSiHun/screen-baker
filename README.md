@@ -2,8 +2,9 @@
 
 ## 개요
 
-- 앱 SS → App Store·Google Play용 PNG/ZIP
-- Web UI 편집 · 로컬 처리
+- 앱 스크린샷에 템플릿·기기 프레임·문구를 더해 App Store·Google Play용 PNG/ZIP 제작
+- AI가 만든 단일 HTML을 업로드해 요소별 디자인을 편집하고 HTML/PNG/JPEG로 내보내기
+- 브라우저에서 로컬 처리 · 회원가입 및 별도 백엔드 없이 사용
 
 ![alt text](docs/screen-baker-cover.png)
 ![alt text](docs/screen-baker-01-upload.png)

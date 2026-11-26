@@ -1,0 +1,388 @@
+import { updateVariable } from './properties';
+import {
+  applyStyle,
+  cloneNodes,
+  directText,
+  elementById,
+  exportHtml,
+  nodeId,
+  renewIdentifiers,
+  selectedElements,
+  serialize,
+  setText,
+  topElements,
+  toggleVisibility,
+} from './document';
+import type { EditScope } from './document';
+import { identify, MAX_BYTES, parseHtml, safeCss } from './security';
+
+export class DesignSession {
+  document: Document | null = null;
+  original = '';
+  source = '';
+  filename = '';
+  past: string[] = [];
+  future: string[] = [];
+  clipboard = '';
+  checkpoint: string | null = null;
+  notify: () => void;
+  constructor(notify: () => void) {
+    this.notify = notify;
+  }
+  get dirty() {
+    return Boolean(
+      this.document && serialize(this.document!) !== this.original,
+    );
+  }
+  open(source: string, filename: string) {
+    const result = parseHtml(source);
+    this.source = result.html;
+    this.original = result.html;
+    this.filename = filename;
+    this.past = [];
+    this.future = [];
+    this.document = null;
+    this.checkpoint = null;
+    this.clipboard = '';
+
+    return result;
+  }
+  attach(document: Document) {
+    this.document = document;
+    this.notify();
+  }
+  begin() {
+    this.checkpoint = this.document ? serialize(this.document!) : null;
+  }
+  end() {
+    const before = this.checkpoint;
+    this.checkpoint = null;
+
+    if (before) {
+      this.record(before);
+    }
+
+    this.notify();
+  }
+  record(before: string) {
+    const changed = this.document && before !== serialize(this.document!);
+
+    const unchanged = !changed;
+
+    if (unchanged) {
+      return;
+    }
+
+    this.past.push(before);
+    this.future = [];
+
+    while (
+      this.past.length > 60 ||
+      this.past.join('').length > 24 * 1024 * 1024
+    ) {
+      this.past.shift();
+    }
+  }
+  edit(action: (document: Document) => void) {
+    const document = this.document;
+
+    const missingDocument = !document;
+
+    if (missingDocument) {
+      return;
+    }
+
+    const before = serialize(document);
+
+    try {
+      action(document);
+      this.validate();
+    } catch (error) {
+      this.restore(before);
+      throw error;
+    }
+
+    const standaloneEdit = !this.checkpoint;
+
+    if (standaloneEdit) {
+      this.record(before);
+    }
+
+    this.notify();
+  }
+  validate() {
+    const tooLarge =
+      this.document &&
+      (this.document.querySelectorAll('*').length > 10000 ||
+        new Blob([serialize(this.document!)]).size > MAX_BYTES);
+
+    if (tooLarge) {
+      throw new Error('문서 또는 요소 수 제한을 초과합니다.');
+    }
+  }
+  restore(html: string) {
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const document = this.document;
+
+    const missingDocument = !document;
+
+    if (missingDocument) {
+      return;
+    }
+
+    document.head.replaceChildren(
+      ...[...parsed.head.childNodes].map((node) =>
+        document.importNode(node, true),
+      ),
+    );
+    document.body.replaceWith(document.importNode(parsed.body, true));
+    [...document.documentElement.attributes].forEach((attribute) =>
+      document.documentElement.removeAttribute(attribute.name),
+    );
+    [...parsed.documentElement.attributes].forEach((attribute) =>
+      document.documentElement.setAttribute(attribute.name, attribute.value),
+    );
+    this.notify();
+  }
+  undo() {
+    const value = this.past.pop();
+
+    const canUndo = value && this.document;
+
+    if (canUndo) {
+      this.future.push(serialize(this.document!));
+      this.restore(value);
+    }
+  }
+  redo() {
+    const value = this.future.pop();
+
+    const canRedo = value && this.document;
+
+    if (canRedo) {
+      this.past.push(serialize(this.document!));
+      this.restore(value);
+    }
+  }
+  reset() {
+    this.edit(() => this.restore(this.original));
+  }
+  style(ids: string[], property: string, value: string, scope: EditScope) {
+    this.edit((document) => applyStyle(document, ids, property, value, scope));
+  }
+  text(id: string, value: string) {
+    this.edit((document) => {
+      const element = elementById(document, id);
+
+      if (element) {
+        setText(element, value);
+      }
+    });
+  }
+  visibility(id: string) {
+    this.edit((document) => toggleVisibility(document, id));
+  }
+  rename(id: string, name: string) {
+    this.edit((document) =>
+      elementById(document, id)?.setAttribute('data-sb-name', name),
+    );
+  }
+  remove(ids: string[]) {
+    this.edit((document) =>
+      topElements(document, ids).forEach((element) => element.remove()),
+    );
+  }
+  duplicate(ids: string[]) {
+    let result: string[] = [];
+    this.edit((document) => {
+      result = cloneNodes(document, ids);
+    });
+
+    return result;
+  }
+  copy(ids: string[]) {
+    const missingDocument = !this.document;
+
+    if (missingDocument) {
+      return;
+    }
+
+    this.clipboard = topElements(this.document!, ids)
+      .map((element) => element.outerHTML)
+      .join('');
+  }
+  paste(parentId?: string) {
+    let ids: string[] = [];
+    this.edit((document) => {
+      const parsed = new DOMParser().parseFromString(
+        this.clipboard,
+        'text/html',
+      );
+      const nodes = [...parsed.body.children].map((node) =>
+        document.importNode(node, true),
+      );
+
+      const parent = this.container(document, parentId);
+      nodes.forEach((node) => parent.append(node));
+      renewIdentifiers(document, nodes);
+      ids = [...parent.children].slice(-nodes.length).map(nodeId);
+    });
+
+    return ids;
+  }
+  container(document: Document, id?: string) {
+    const element = id ? elementById(document, id) : null;
+    const acceptsChildren =
+      element &&
+      !['img', 'input', 'hr', 'br', 'svg', 'path'].includes(element.localName);
+
+    return acceptsChildren ? element : document.body;
+  }
+  add(tag: string, parentId?: string) {
+    let id = '';
+    this.edit((document) => {
+      const svg = tag === 'svg';
+      const element = svg
+        ? document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        : document.createElement(tag);
+      this.initialize(element);
+      this.container(document, parentId).append(element);
+      identify(document);
+      id = nodeId(element);
+    });
+
+    return id;
+  }
+  initialize(element: Element) {
+    const tag = element.localName;
+    const text: Record<string, string> = {
+      div: '새 컨테이너',
+      h1: '새 제목',
+      h2: '새 제목',
+      h3: '새 제목',
+      h4: '새 제목',
+      h5: '새 제목',
+      h6: '새 제목',
+      p: '새 텍스트',
+      span: '새 텍스트',
+      button: '버튼',
+    };
+    element.textContent = text[tag] || '';
+
+    const isContainer = tag === 'div';
+
+    if (isContainer) {
+      element.setAttribute(
+        'style',
+        'padding:24px;min-height:80px;background:#f1f5f9',
+      );
+    }
+
+    const isImage = tag === 'img';
+
+    if (isImage) {
+      element.setAttribute('alt', '이미지를 업로드해 주세요');
+      element.setAttribute(
+        'style',
+        'width:200px;height:160px;object-fit:cover;background:#e2e8f0',
+      );
+    }
+
+    const isInput = tag === 'input';
+
+    if (isInput) {
+      element.setAttribute('placeholder', '텍스트 입력');
+    }
+
+    const isSvg = tag === 'svg';
+
+    if (isSvg) {
+      this.initializeSvg(element);
+    }
+  }
+  initializeSvg(element: Element) {
+    element.setAttribute('viewBox', '0 0 24 24');
+    element.setAttribute('width', '32');
+    element.setAttribute('height', '32');
+    element.innerHTML =
+      '<path fill="currentColor" d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z"/>';
+  }
+  reorder(ids: string[], direction: number) {
+    this.edit((document) =>
+      topElements(document, ids).forEach((element) => {
+        const sibling =
+          direction < 0
+            ? element.previousElementSibling
+            : element.nextElementSibling;
+
+        const missingSibling = !sibling;
+
+        if (missingSibling) {
+          return;
+        }
+
+        const moveEarlier = direction < 0;
+
+        if (moveEarlier) {
+          sibling.before(element);
+
+          return;
+        }
+
+        sibling.after(element);
+      }),
+    );
+  }
+  reparent(ids: string[], parentId: string) {
+    this.edit((document) => {
+      const parent = this.container(document, parentId);
+      const valid = topElements(document, ids).filter(
+        (element) => element !== parent && !element.contains(parent),
+      );
+      valid.forEach((element) => parent.append(element));
+    });
+  }
+  variable(name: string, value: string) {
+    const valid = /^--[\w-]+$/.test(name) && safeCss(value);
+
+    const invalidVariable = !valid;
+
+    if (invalidVariable) {
+      throw new Error('유효한 CSS 변수 값을 입력해 주세요.');
+    }
+
+    this.edit((document) => updateVariable(document, name, value));
+  }
+  html() {
+    return this.document ? exportHtml(this.document) : '';
+  }
+  free(ids: string[], scope: EditScope) {
+    this.edit((document) =>
+      selectedElements(document, ids).forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        const parent = element.offsetParent as HTMLElement | null;
+        const origin = parent?.getBoundingClientRect() || { left: 0, top: 0 };
+        const values = {
+          position: 'absolute',
+          left: `${rect.left - origin.left + (parent?.scrollLeft || 0)}px`,
+          top: `${rect.top - origin.top + (parent?.scrollTop || 0)}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+          margin: '0',
+          'box-sizing': 'border-box',
+        };
+        Object.entries(values).forEach(([property, value]) =>
+          applyStyle(document, [nodeId(element)], property, value, {
+            ...scope,
+            scope: 'element',
+          }),
+        );
+      }),
+    );
+  }
+  editableText(id: string) {
+    const element = this.document && elementById(this.document, id);
+
+    return element ? directText(element) : '';
+  }
+}

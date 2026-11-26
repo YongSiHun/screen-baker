@@ -1,0 +1,97 @@
+﻿<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Embedded design fixture</title>
+    <style>
+      :root {
+        --brand: #2563eb;
+        --space: 1.5rem;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui;
+        background: #f8fafc;
+      }
+      main {
+        padding: var(--space);
+      }
+      .row {
+        display: flex;
+        gap: 1rem;
+      }
+      .card {
+        width: 12rem;
+        padding: 1rem;
+        color: var(--brand);
+        background: white;
+        box-shadow: 0 4px 20px #0002;
+        border-radius: 12px;
+      }
+      .card::before {
+        content: '•';
+        color: #f59e0b;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+      }
+      .gradient {
+        height: 100px;
+        background: linear-gradient(
+          135deg,
+          #2563eb 0%,
+          rgba(167, 139, 250, 0.7) 100%
+        );
+      }
+      @media (max-width: 600px) {
+        .row {
+          flex-direction: column;
+        }
+        .card {
+          width: 100%;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>내 아이디어 <span>화면</span></h1>
+      <div class="row">
+        <article class="card" id="first">
+          <h2>First</h2>
+          <p>Hello <strong>nested</strong> world</p>
+        </article>
+        <article class="card" id="second" style="color: green !important">
+          <h2>Second</h2>
+          <p>Shared class</p>
+        </article>
+      </div>
+      <div class="grid">
+        <div class="gradient">Gradient</div>
+        <div>Grid cell</div>
+      </div>
+      <svg viewBox="0 0 24 24" width="48" height="48">
+        <defs>
+          <linearGradient id="paint">
+            <stop stop-color="#2563eb" />
+            <stop offset="1" stop-color="#a78bfa" />
+          </linearGradient>
+        </defs>
+        <circle cx="12" cy="12" r="10" fill="url(#paint)" /></svg
+      ><img
+        alt="pixel"
+        width="10"
+        height="10"
+        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+      />
+    </main>
+  </body>
+</html>
