@@ -1,4 +1,4 @@
-# Simple App Screen Baker (https://screenbaker.app/)
+# Screen Baker (https://screenbaker.app/)
 
 ## 개요
 
