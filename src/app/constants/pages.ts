@@ -6,7 +6,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/design': 'HTML 화면 디자인 편집기',
   '/editor': '앱 스크린샷 PNG·ZIP 제작 도구',
   '/about': '서비스 소개',
-  '/guide': '앱 스크린샷 사용 가이드',
+  '/guide': '스크린샷 제작과 디자인 편집 사용 가이드',
   '/guides': '스크린샷 제작 팁',
   '/requirements': 'App Store·Google Play 플랫폼 규격',
   '/faq': '자주 묻는 질문',
@@ -23,9 +23,9 @@ export const PAGE_DESCRIPTIONS: Record<string, string> = {
   '/design':
     '단일 HTML 파일을 열고 요소별 디자인을 편집해 HTML, PNG, JPEG로 내보내세요.',
   '/about':
-    '앱 화면에 문구와 디자인을 더해 소개 이미지를 만들어보세요. 무료로 이용할 수 있는 Simple App Screen Baker를 소개합니다.',
+    '앱 소개 이미지 제작과 HTML 디자인 편집을 시작해보세요. 무료로 이용할 수 있는 Simple App Screen Baker를 소개합니다.',
   '/guide':
-    '앱 화면 준비부터 디자인과 문구 편집, 완성 이미지 저장과 스토어 등록까지 순서대로 안내합니다.',
+    '앱 스크린샷 제작과 HTML 디자인 편집, 레이어와 배치 조정, HTML·이미지 저장 방법을 안내합니다.',
   '/guides':
     '어떤 화면을 고르고 문구를 어떻게 쓸지 고민될 때 참고할 앱 소개 이미지 제작 팁을 모았습니다.',
   '/requirements':

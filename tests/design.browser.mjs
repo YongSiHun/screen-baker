@@ -195,6 +195,18 @@ describe('real browser HTML design editing', () => {
       'sanitization must prevent even attempted external requests',
     );
   });
+  it('restores layout independently of later text and color edits and supports undo', async () => {
+    const result = await run(
+      `session.reset();session.style([id()],'width','14rem',scope);session.style([id()],'margin-left','7px',scope);const el=session.document.querySelector('#first');session.free([id()],scope);session.free([id()],scope);session.text(id(),'Kept text');session.style([id()],'color','red',scope);session.style([id()],'left','100px',scope);session.restoreLayout([id()]);const css=session.document.defaultView.getComputedStyle(el);const restored={position:css.position,width:css.width,margin:css.marginLeft,color:css.color,text:el.textContent};session.undo();const undone=session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).position;session.redo();return {restored,undone,redone:session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).position};`,
+    );
+    assert.equal(result.restored.width, '224px');
+    assert.equal(result.restored.margin, '7px');
+    assert.equal(result.restored.color, 'rgb(255, 0, 0)');
+    assert.match(result.restored.text, /Kept text/);
+    assert.notEqual(result.restored.position, 'absolute');
+    assert.equal(result.undone, 'absolute');
+    assert.equal(result.redone, result.restored.position);
+  });
   it('opens a file through the editor UI and synchronizes canvas and layer selection', async () => {
     await run(
       `frame.remove();const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(fixture)}],'ui-fixture.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
@@ -333,6 +345,27 @@ describe('real browser HTML design editing', () => {
     );
     assert.equal(result.position, 'absolute');
     assert.ok(Math.abs(result.left - point.left - 40) < 1);
+  });
+  it('reveals canvas selection inside collapsed and scrolled layers with visible controls', async () => {
+    await run(
+      `window.confirm=()=>true;const transfer=new DataTransfer();transfer.items.add(new File(['<main>'+Array.from({length:100},(_,i)=>'<section><p id="item-'+i+'">'+('Long layer name '.repeat(8))+i+'</p></section>').join('')+'</main>'],'long.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
+    );
+    await until(
+      `!!document.querySelector('iframe')?.contentDocument.querySelector('#item-99')`,
+    );
+    await run(
+      `document.querySelector('.layer-row button').click();const el=document.querySelector('iframe').contentDocument.querySelector('#item-99');el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0}));`,
+    );
+    await until(`!!document.querySelector('.layer-row.active')`);
+    const result = await b.evaluate(
+      `(()=>{const list=document.querySelector('.layer-list');const row=document.querySelector('.layer-row.active');const button=row.querySelector('button:last-child');const l=list.getBoundingClientRect(),r=row.getBoundingClientRect(),v=button.getBoundingClientRect();return {scrolled:list.scrollTop>0,visible:r.top>=l.top&&r.bottom<=l.bottom+1,control:v.right<=l.right&&v.left>=l.left,noHorizontalOverflow:list.scrollWidth===list.clientWidth};})()`,
+    );
+    assert.deepEqual(result, {
+      scrolled: true,
+      visible: true,
+      control: true,
+      noHorizontalOverflow: true,
+    });
   });
   it('supports direct home, screenshot and design routes without losing screenshot controls', async () => {
     const result = await run(

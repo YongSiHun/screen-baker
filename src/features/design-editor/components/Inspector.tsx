@@ -1,7 +1,8 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import {
   selectedElements,
+  elementById,
   directText,
   layers,
   nodeId,
@@ -359,15 +360,30 @@ function ComponentProperties({
           session.free(state.selected, state);
           state.update({
             message:
-              '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 실행 취소로 복원할 수 있습니다.',
+              '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 이전 배치로 복원 버튼으로 돌아갈 수 있습니다.',
           });
         }}
       >
         자유 배치로 전환
       </button>
+      <button
+        disabled={
+          !state.selected.some(
+            (id) =>
+              document &&
+              elementById(document, id)?.hasAttribute('data-sb-free'),
+          )
+        }
+        onClick={() => {
+          session.restoreLayout(state.selected);
+          state.update({ message: '자유 배치 전의 배치로 복원했습니다.' });
+        }}
+      >
+        이전 배치로 복원
+      </button>
       <p className="design-hint">
         기본 드래그는 문서 순서를 유지합니다. 자유 배치는 absolute 위치로
-        전환합니다.
+        전환합니다. 이전 배치로 복원하면 전환 전 위치와 크기로 돌아갑니다.
       </p>
       {element.localName === 'img' && (
         <>

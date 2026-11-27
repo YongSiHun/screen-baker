@@ -64,7 +64,7 @@ export function ContentLayout({
 export function ToolLink() {
   return (
     <div className="content-tool-link">
-      <p>준비한 화면으로 스크린샷을 만들어보세요.</p>
+      <p>앱 스크린샷을 만들거나 HTML 디자인을 편집해보세요.</p>
       <Link to="/" className="button">
         제작 도구 열기 →
       </Link>

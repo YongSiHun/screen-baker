@@ -51,6 +51,8 @@ it('keeps all internal page and section links reachable without JavaScript', () 
         const isKnownAssetOrEditor = [
           '/',
           '/editor',
+          '/screenshot',
+          '/design',
           '/fonts/OFL.txt',
         ].includes(url.pathname);
 

@@ -1976,6 +1976,7 @@ select {
   overflow: auto;
 }
 .design-layers {
+  overflow: hidden;
   width: 240px;
   min-width: 180px;
   max-width: 420px;
@@ -2006,11 +2007,15 @@ select {
   width: calc(100% - 24px) !important;
 }
 .layer-list {
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
   flex: 1;
   overflow: auto;
   min-height: 80px;
 }
 .layer-row {
+  box-sizing: border-box;
+  padding-right: 4px;
   position: absolute;
   height: 32px;
   width: 100%;
@@ -2027,6 +2032,7 @@ select {
   color: #2563eb;
 }
 .layer-row > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2034,6 +2040,7 @@ select {
   font-size: 11px;
 }
 .layer-row > button {
+  flex-shrink: 0;
   border: 0 !important;
   background: transparent !important;
   padding: 3px !important;

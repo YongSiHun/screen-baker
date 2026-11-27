@@ -9,6 +9,7 @@ import {
   renewIdentifiers,
   selectedElements,
   serialize,
+  scopedStyle,
   setText,
   topElements,
   toggleVisibility,
@@ -359,6 +360,38 @@ export class DesignSession {
   free(ids: string[], scope: EditScope) {
     this.edit((document) =>
       selectedElements(document, ids).forEach((element) => {
+        const alreadyFree = element.hasAttribute('data-sb-free');
+
+        if (alreadyFree) {
+          return;
+        }
+
+        const individual = { ...scope, scope: 'element' as const };
+        const previous = scopedStyle(document, nodeId(element), individual);
+        const properties = [
+          'position',
+          'left',
+          'top',
+          'width',
+          'height',
+          'margin-top',
+          'margin-right',
+          'margin-bottom',
+          'margin-left',
+          'box-sizing',
+        ];
+        element.setAttribute(
+          'data-sb-free',
+          JSON.stringify({
+            scope: individual,
+            values: Object.fromEntries(
+              properties.map((property) => [
+                property,
+                previous.getPropertyValue(property),
+              ]),
+            ),
+          }),
+        );
         const rect = element.getBoundingClientRect();
         const parent = element.offsetParent as HTMLElement | null;
         const origin = parent?.getBoundingClientRect() || { left: 0, top: 0 };
@@ -377,6 +410,29 @@ export class DesignSession {
             scope: 'element',
           }),
         );
+      }),
+    );
+  }
+  restoreLayout(ids: string[]) {
+    this.edit((document) =>
+      selectedElements(document, ids).forEach((element) => {
+        const saved = element.getAttribute('data-sb-free');
+
+        const missingLayout = !saved;
+
+        if (missingLayout) {
+          return;
+        }
+
+        const { scope, values } = JSON.parse(saved) as {
+          scope: EditScope;
+          values: Record<string, string>;
+        };
+        applyStyle(document, [nodeId(element)], 'margin', '', scope);
+        Object.entries(values).forEach(([property, value]) =>
+          applyStyle(document, [nodeId(element)], property, value, scope),
+        );
+        element.removeAttribute('data-sb-free');
       }),
     );
   }

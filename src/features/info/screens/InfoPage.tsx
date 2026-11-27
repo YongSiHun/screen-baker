@@ -7,14 +7,20 @@ import { ContentLayout, InfoLink, ToolLink } from '../components/ContentLayout';
 export function GuidePage() {
   return (
     <ContentLayout
-      title="앱 스크린샷, 이렇게 만들어보세요"
-      description="앱 화면을 올리고, 디자인과 문구를 고른 뒤 저장하세요. 처음 사용하는 분도 순서대로 따라 할 수 있습니다."
+      title="스크린샷 제작과 디자인 편집 사용 가이드"
+      description="앱 스크린샷을 제작하거나 HTML 디자인을 편집하는 방법을 순서대로 확인하세요."
       kicker="사용 가이드"
     >
       <p className="document-callout">
         컴퓨터의 넓은 화면에서 사용해주세요. 작업은 자동 저장되지 않으므로
-        새로고침하거나 탭을 닫기 전에 완성한 이미지를 다운로드하세요.
+        새로고침하거나 탭을 닫기 전에 이미지 또는 편집한 HTML을 다운로드하세요.
       </p>
+      <nav className="content-toc" aria-label="편집 도구 바로가기">
+        <Link to="/screenshot">스크린샷 제작 열기</Link> ·{' '}
+        <a href="#design-editing">HTML 디자인 편집 방법</a> ·{' '}
+        <Link to="/design">디자인 편집기 열기</Link>
+      </nav>
+      <h2>앱 스크린샷 제작</h2>
       <nav className="content-toc" aria-label="제작 단계 바로가기">
         <ol>
           {WORKFLOW.map((step, i) => (
@@ -78,7 +84,47 @@ export function GuidePage() {
           </li>
         </ul>
       </section>
-      <h2>잘 안 될 때 확인해보세요</h2>
+      <section id="design-editing">
+        <h2>HTML 디자인 편집</h2>
+        <ol>
+          <li>
+            <strong>HTML 열기:</strong> <Link to="/design">디자인 편집기</Link>
+            에서 단일 HTML 파일을 열거나 예제로 시작하세요. CSS와 이미지가 파일
+            안에 포함된 문서를 준비하세요. 스크립트와 외부 리소스는 제한되므로
+            원본과 달라질 수 있습니다.
+          </li>
+          <li>
+            <strong>요소 선택:</strong> 화면의 요소나 왼쪽 레이어를 선택하세요.
+            Ctrl/Cmd를 누르면 여러 요소를 선택할 수 있습니다. 레이어를
+            검색하거나 하위 목록을 접고 펼칠 수 있고, 표시 버튼으로 요소를
+            숨기거나 다시 보일 수 있습니다.
+          </li>
+          <li>
+            <strong>디자인 수정:</strong> 오른쪽 패널에서 텍스트, 크기, 위치,
+            여백, 색상과 테두리를 수정하세요. 개별 요소와 공통 클래스의 적용
+            범위를 확인하고, 화면 너비와 반응형 편집 옵션으로 크기별 디자인을
+            조정하세요.
+          </li>
+          <li>
+            <strong>배치 조정:</strong> 요소를 끌어 순서나 위치를 바꾸고
+            모서리로 크기를 조절하세요. 레이어를 다른 레이어에 놓으면 부모가
+            바뀝니다. 자유 배치로 전환하면 absolute 위치로 이동하며, 이전 배치로
+            복원 버튼으로 전환 전 위치와 크기로 돌아갈 수 있습니다. 이후 변경한
+            텍스트와 색상은 유지됩니다.
+          </li>
+          <li>
+            <strong>확인과 저장:</strong> 실행 취소·다시 실행과 미리보기로
+            결과를 확인하세요. 계속 편집할 결과는 HTML로 저장해 다시 열고,
+            이미지는 PNG 또는 JPEG로 내보내세요. 화면 범위·배율·투명 배경 등의
+            옵션을 확인하세요.
+          </li>
+        </ol>
+        <p className="document-callout">
+          디자인 편집도 자동 저장되지 않습니다. 탭을 닫기 전에 HTML을
+          다운로드하세요.
+        </p>
+      </section>
+      <h2>스크린샷 제작이 잘 안 될 때 확인해보세요</h2>
       <ul>
         <li>
           파일을 올릴 수 없다면 PNG, JPEG, WebP 중 하나로 다시 저장해주세요.
@@ -119,7 +165,7 @@ export function PrivacyPage() {
       </p>
       <h2>1. 편집에 사용하는 이미지와 문구</h2>
       <p>
-        선택한 이미지, 프로젝트 이름, 제목과 부제목, 디자인 설정은 이미지 제작과
+        선택한 이미지와 HTML, 프로젝트 이름, 제목과 부제목, 디자인 설정은 편집과
         다운로드를 위해 사용 중인 브라우저 안에서 처리합니다. 서비스는 이 자료를
         서버에 올리거나 보관하지 않으며, 별도의 회원가입 정보도 받지 않습니다.
       </p>
@@ -202,9 +248,10 @@ export function TermsPage() {
       <h2>1. 제공하는 서비스</h2>
       <p>
         Simple App Screen Baker는 앱 화면에 문구와 디자인을 더해 소개 이미지를
-        만드는 무료 도구입니다. 회원가입이나 결제 없이 이용할 수 있으며, 완성한
-        이미지는 PNG 한 장 또는 여러 장을 묶은 ZIP 파일로 저장할 수 있습니다.
-        스토어에 이미지를 대신 등록하는 서비스는 제공하지 않습니다.
+        만들고 HTML 디자인을 편집하는 무료 도구입니다. 디자인 편집 결과는
+        HTML·PNG·JPEG로 저장할 수 있습니다. 회원가입이나 결제 없이 이용할 수
+        있으며, 완성한 이미지는 PNG 한 장 또는 여러 장을 묶은 ZIP 파일로 저장할
+        수 있습니다. 스토어에 이미지를 대신 등록하는 서비스는 제공하지 않습니다.
       </p>
       <h2>2. 사용할 수 있는 자료</h2>
       <p>
@@ -268,8 +315,8 @@ export function TermsPage() {
 export function AboutPage() {
   return (
     <ContentLayout
-      title="앱의 매력을 보여주는 가장 간단한 시작"
-      description="Simple App Screen Baker는 앱 화면에 문구와 디자인을 더해 스토어 소개 이미지를 만드는 무료 도구입니다."
+      title="스크린샷 제작부터 HTML 디자인 편집까지"
+      description="Simple App Screen Baker는 앱 소개 이미지 제작과 HTML 디자인 편집을 브라우저에서 제공하는 무료 도구입니다."
       kicker="서비스 소개"
     >
       <h2>앱 화면만 준비해오세요</h2>
@@ -294,6 +341,12 @@ export function AboutPage() {
           </p>
         </section>
       </div>
+      <h2>HTML 디자인도 직접 편집하세요</h2>
+      <p>
+        AI가 만들었거나 직접 작성한 HTML을 열어 텍스트, 색상, 크기와 배치를
+        다듬을 수 있습니다. 레이어와 반응형 스타일을 편집한 뒤 HTML 또는
+        PNG·JPEG로 저장하세요. <Link to="/design">디자인 편집 시작하기</Link>
+      </p>
       <h2>이런 작업을 할 수 있어요</h2>
       <ul>
         <li>앱 화면을 올려 여러 장의 소개 이미지 만들기</li>

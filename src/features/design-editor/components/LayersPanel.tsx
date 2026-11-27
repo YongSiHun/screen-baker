@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import { layers } from '../services/document';
 import type { Layer } from '../services/document';
@@ -24,11 +24,44 @@ export function LayersPanel({ session }: { session: DesignSession }) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [top, setTop] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
   const all = useMemo(() => {
     void revision;
 
     return session.document ? layers(session.document) : [];
   }, [session, revision]);
+  useLayoutEffect(() => {
+    const id = selected.at(-1);
+
+    const missingSelection = !id;
+
+    if (missingSelection) {
+      return;
+    }
+
+    const ancestors = new Set<string>();
+    let parent = all.find((layer) => layer.id === id)?.parent;
+
+    while (parent) {
+      ancestors.add(parent);
+      parent = all.find((layer) => layer.id === parent)?.parent;
+    }
+
+    setCollapsed((current) => {
+      const ancestorsExpanded = ![...ancestors].some((ancestor) =>
+        current.has(ancestor),
+      );
+
+      if (ancestorsExpanded) {
+        return current;
+      }
+
+      return new Set(
+        [...current].filter((ancestor) => !ancestors.has(ancestor)),
+      );
+    });
+    setQuery('');
+  }, [selected, all]);
   const visible = all.filter((layer) =>
     query
       ? layer.name.toLowerCase().includes(query.toLowerCase())
@@ -36,6 +69,33 @@ export function LayersPanel({ session }: { session: DesignSession }) {
   );
   const start = Math.max(0, Math.floor(top / 32) - 8);
   const windowed = visible.slice(start, start + 48);
+  useLayoutEffect(() => {
+    const visible = all.filter((layer) =>
+      query
+        ? layer.name.toLowerCase().includes(query.toLowerCase())
+        : !isCollapsed(layer, all, collapsed),
+    );
+    const index = visible.findIndex((layer) => layer.id === selected.at(-1));
+    const list = listRef.current;
+
+    const missingRow = index < 0 || !list;
+
+    if (missingRow) {
+      return;
+    }
+
+    const rowTop = index * 32;
+
+    const aboveViewport = rowTop < list.scrollTop;
+    const belowViewport = rowTop + 32 > list.scrollTop + list.clientHeight;
+    const nextTop = aboveViewport
+      ? rowTop
+      : belowViewport
+        ? rowTop + 32 - list.clientHeight
+        : list.scrollTop;
+    list.scrollTop = nextTop;
+    setTop(nextTop);
+  }, [selected, collapsed, query, all]);
   const toggle = (id: string) =>
     setCollapsed((current) => {
       const next = new Set(current);
@@ -65,10 +125,17 @@ export function LayersPanel({ session }: { session: DesignSession }) {
         onChange={(event) => {
           setQuery(event.target.value);
           setTop(0);
+
+          const list = listRef.current;
+
+          if (list) {
+            list.scrollTop = 0;
+          }
         }}
       />
       <div
         className="layer-list"
+        ref={listRef}
         role="tree"
         aria-label="HTML 컴포넌트"
         onScroll={(event) => setTop(event.currentTarget.scrollTop)}

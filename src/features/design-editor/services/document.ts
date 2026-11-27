@@ -1,4 +1,4 @@
-﻿import { NODE_ATTRIBUTE, safeCss } from './security';
+import { NODE_ATTRIBUTE, safeCss } from './security';
 export type EditScope = {
   scope: 'element' | 'class';
   className: string;
@@ -254,6 +254,18 @@ export function applyStyle(
   style.textContent = [...style.sheet!.cssRules]
     .map((rule) => rule.cssText)
     .join('\n');
+}
+
+export function scopedStyle(document: Document, id: string, scope: EditScope) {
+  const sheet = editLayer(editSheet(document));
+  const group = scope.responsive
+    ? responsiveGroup(
+        sheet,
+        scope.media || responsiveMedia(document, scope.width),
+      )
+    : sheet;
+
+  return getRule(group, '[data-sb-node="' + id + '"]').style;
 }
 
 export function exportHtml(document: Document) {

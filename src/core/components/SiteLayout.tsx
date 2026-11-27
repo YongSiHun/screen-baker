@@ -27,8 +27,8 @@ export function SiteLayout() {
           <Brand />
           <nav aria-label="메인 메뉴">
             <NavLink to="/guide">사용 가이드</NavLink>
-            <Link to="/editor" className="button small">
-              에디터 열기 <span aria-hidden="true">↗</span>
+            <Link to="/" className="button small">
+              제작 도구 선택 <span aria-hidden="true">↗</span>
             </Link>
           </nav>
         </div>
