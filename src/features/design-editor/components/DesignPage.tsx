@@ -1,4 +1,11 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCollaborationSession } from '../../collaboration/hooks/useCollaborationSession';
+import {
+  CollaborationControls,
+  CollaborationNotice,
+} from '../../collaboration/components/Collaboration';
+import type { CollaborationSession } from '../../collaboration/services/session';
+import { useCollaboration } from '../../collaboration/stores/useCollaboration';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker } from 'react-router';
 import { useDesign } from '../stores/useDesign';
 import { DesignSession } from '../services/session';
@@ -10,7 +17,7 @@ import { Inspector } from './Inspector';
 import { ExportMenu } from './ExportMenu';
 
 function useUnsaved(session: DesignSession) {
-  const blocker = useBlocker(() => session.dirty);
+  const blocker = useBlocker(() => unsavedChanges(session));
   useEffect(() => {
     const blocked = blocker.state === 'blocked';
 
@@ -34,7 +41,7 @@ function useUnsaved(session: DesignSession) {
   }, [blocker]);
   useEffect(() => {
     const before = (event: BeforeUnloadEvent) => {
-      const hasUnsavedChanges = session.dirty;
+      const hasUnsavedChanges = unsavedChanges(session);
 
       if (hasUnsavedChanges) {
         event.preventDefault();
@@ -64,6 +71,7 @@ const ADD_TAGS = [
   'input',
   'svg',
 ];
+/** 단독 편집과 협업 UI의 생명주기를 구성한다. */
 export function DesignPage() {
   const state = useDesign();
   const session = useMemo(
@@ -71,6 +79,9 @@ export function DesignPage() {
     [],
   );
   const [source, setSource] = useState('');
+  const collaboration = useCollaborationSession(session, setSource);
+  const connection = useCollaboration();
+  const locked = editingLocked(connection.status);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [left, setLeft] = useState(true);
   const [right, setRight] = useState(true);
@@ -85,6 +96,18 @@ export function DesignPage() {
     };
   }, [session]);
   const open = async (file?: File) => {
+    const isSessionCollaboration1 = session.collaboration;
+
+    if (isSessionCollaboration1) {
+      state.update({ message: '새 HTML을 열려면 먼저 협업에서 나가 주세요.' });
+
+      return;
+    }
+
+    await openFile(file);
+  };
+
+  const openFile = async (file?: File) => {
     const missingFile = !file;
 
     if (missingFile) {
@@ -129,10 +152,12 @@ export function DesignPage() {
     <div className="design-editor">
       <DesignToolbar
         session={session}
+        collaboration={collaboration}
         source={source}
         input={input}
         open={open}
       />
+      <CollaborationNotice controller={collaboration} />
       {state.message && (
         <div role="status" className="design-message">
           {state.message}
@@ -170,9 +195,17 @@ export function DesignPage() {
           }
         }}
       >
-        {left && <LayersPanel session={session} />}
+        {left && (
+          <fieldset className="collaboration-fieldset" disabled={locked}>
+            <LayersPanel session={session} />
+          </fieldset>
+        )}
         {source ? (
-          <DesignCanvas session={session} source={source} />
+          <DesignCanvas
+            session={session}
+            source={source}
+            collaboration={collaboration}
+          />
         ) : (
           <main className="design-welcome">
             <div className="welcome-file" aria-hidden="true">
@@ -202,7 +235,11 @@ export function DesignPage() {
             </div>
           </main>
         )}
-        {right && <Inspector session={session} />}
+        {right && (
+          <fieldset className="collaboration-fieldset" disabled={locked}>
+            <Inspector session={session} />
+          </fieldset>
+        )}
       </div>
       <DesignStatus
         session={session}
@@ -216,12 +253,20 @@ export function DesignPage() {
 }
 
 type ToolbarProps = {
+  collaboration: CollaborationSession | null;
   session: DesignSession;
   source: string;
   input: React.RefObject<HTMLInputElement | null>;
   open: (file?: File) => Promise<void>;
 };
-function DesignToolbar({ session, source, input, open }: ToolbarProps) {
+/** 기존 편집 도구와 공유 기능을 함께 표시한다. */
+function DesignToolbar({
+  session,
+  source,
+  input,
+  open,
+  collaboration,
+}: ToolbarProps) {
   const state = useDesign();
 
   return (
@@ -242,13 +287,13 @@ function DesignToolbar({ session, source, input, open }: ToolbarProps) {
       />
       <span className="design-filename" title={session.filename}>
         {session.filename || '화면 디자인'}
-        {session.dirty && ' •'}
+        {unsavedChanges(session) && ' •'}
       </span>
       <div className="toolbar-divider" />
       <button
         title="실행 취소 · Ctrl/Cmd+Z"
         aria-label="실행 취소"
-        disabled={!session.past.length}
+        disabled={historyDisabled(session, 'past')}
         onClick={() => session.undo()}
       >
         ↶
@@ -256,7 +301,7 @@ function DesignToolbar({ session, source, input, open }: ToolbarProps) {
       <button
         title="다시 실행 · Ctrl/Cmd+Shift+Z"
         aria-label="다시 실행"
-        disabled={!session.future.length}
+        disabled={historyDisabled(session, 'future')}
         onClick={() => session.redo()}
       >
         ↷
@@ -264,7 +309,7 @@ function DesignToolbar({ session, source, input, open }: ToolbarProps) {
       <select
         aria-label="컴포넌트 추가"
         value=""
-        disabled={!source}
+        disabled={componentDisabled(session, source)}
         onChange={(event) =>
           state.select([session.add(event.target.value, state.selected[0])])
         }
@@ -351,6 +396,7 @@ function DesignToolbar({ session, source, input, open }: ToolbarProps) {
       >
         {state.preview ? '편집으로' : '미리보기'}
       </button>
+      <CollaborationControls controller={collaboration} session={session} />
       <ExportMenu session={session} />
     </header>
   );
@@ -360,6 +406,7 @@ function unsupportedFile(file: File) {
   return !/\.html?$/i.test(file.name) || file.size > MAX_BYTES;
 }
 
+/** 편집 방식에 맞는 저장·보관 안내를 표시한다. */
 function DesignStatus({
   session,
   left,
@@ -402,7 +449,33 @@ function DesignStatus({
       >
         원본으로 초기화
       </button>
-      <span>브라우저에서만 처리 · 자동 저장 없음</span>
+      <span>
+        {session.collaboration
+          ? '협업 · 서버 자동 저장 · 마지막 수정 후 30일 보관'
+          : '브라우저에서만 처리 · 자동 저장 없음'}
+      </span>
     </footer>
   );
+}
+
+/** 협업 연결 상태에 따라 편집 잠금을 판단한다. */
+function editingLocked(status: string) {
+  return status !== 'idle' && status !== 'connected';
+}
+
+/** 협업 중에는 전체 문서 이력 복원을 제한한다. */
+function historyDisabled(session: DesignSession, key: 'past' | 'future') {
+  return !session[key].length || session.collaboration;
+}
+
+/** 문서와 연결 상태에 따라 컴포넌트 추가를 제한한다. */
+function componentDisabled(session: DesignSession, source: string) {
+  return !source || !session.canEdit();
+}
+
+/** 편집 방식별로 서버 미확정 변경 또는 단독 문서 변경을 확인한다. */
+function unsavedChanges(session: DesignSession) {
+  return session.collaboration
+    ? session.hasUnconfirmedChanges()
+    : session.dirty;
 }

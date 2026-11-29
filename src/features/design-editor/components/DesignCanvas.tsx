@@ -1,4 +1,6 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { CollaborationOverlay } from '../../collaboration/components/Collaboration';
+import type { CollaborationSession } from '../../collaboration/services/session';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import {
   applyStyle,
@@ -30,12 +32,15 @@ function targetElement(event: Event) {
   );
 }
 
+/** 격리된 편집 화면과 협업 오버레이를 연결한다. */
 export function DesignCanvas({
   session,
   source,
+  collaboration,
 }: {
   session: DesignSession;
   source: string;
+  collaboration: CollaborationSession | null;
 }) {
   const state = useDesign();
   const stage = useRef<HTMLDivElement>(null);
@@ -86,8 +91,22 @@ export function DesignCanvas({
     const resize = new ResizeObserver(schedule);
     resize.observe(document.documentElement);
     const over = (event: PointerEvent) => {
+      collaboration?.presence({
+        x: event.clientX + document.defaultView!.scrollX,
+        y: event.clientY + document.defaultView!.scrollY,
+      });
       const element = targetElement(event);
       setHover(element ? box(element) : null);
+    };
+
+    /** 편집 문서를 벗어났을 때 원격 커서를 숨긴다. */
+    const leave = (event: Event) => {
+      const outsideDocument =
+        event.target === document || event.target === document.documentElement;
+
+      if (outsideDocument) {
+        collaboration?.presence(null);
+      }
     };
 
     const click = (event: MouseEvent) => {
@@ -202,6 +221,7 @@ export function DesignCanvas({
 
     const listeners: [string, EventListener][] = [
       ['pointermove', over as EventListener],
+      ['pointerleave', leave],
       ['pointerdown', down as EventListener],
       ['click', click as EventListener],
       ['dblclick', double as EventListener],
@@ -233,7 +253,7 @@ export function DesignCanvas({
       unsubscribe();
       cancelAnimationFrame(frame);
     };
-  }, [document, redraw, session]);
+  }, [document, redraw, session, collaboration]);
   const resizeStart = (
     event: React.PointerEvent,
     id: string,
@@ -370,6 +390,7 @@ export function DesignCanvas({
               }
             }}
           />
+          <CollaborationOverlay session={session} controller={collaboration} />
           <CanvasOverlays
             boxes={boxes}
             hover={hover}
@@ -448,6 +469,7 @@ function CanvasOverlays({
             <button
               key={corner}
               aria-label={`${corner} 크기 조절`}
+              disabled={!session.canEdit()}
               className={'resize-handle ' + corner}
               onPointerDown={(event) => resizeStart(event, rect.id, corner)}
             />
@@ -458,6 +480,7 @@ function CanvasOverlays({
         <textarea
           autoFocus
           aria-label="텍스트 직접 편집"
+          readOnly={!session.canEdit()}
           className="inline-text-editor"
           style={{ left: editing.x, top: editing.y }}
           defaultValue={editing.value}

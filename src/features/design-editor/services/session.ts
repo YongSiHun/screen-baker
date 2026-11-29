@@ -19,6 +19,10 @@ import { identify, MAX_BYTES, parseHtml, safeCss } from './security';
 
 export class DesignSession {
   document: Document | null = null;
+  canEdit = () => true;
+  onChange: (final: boolean) => void = () => {};
+  collaboration = false;
+  hasUnconfirmedChanges = () => false;
   original = '';
   source = '';
   filename = '';
@@ -30,6 +34,7 @@ export class DesignSession {
   constructor(notify: () => void) {
     this.notify = notify;
   }
+  /** 현재 편집 방식의 미저장 변경 여부를 확인한다. */
   get dirty() {
     return Boolean(
       this.document && serialize(this.document!) !== this.original,
@@ -55,7 +60,9 @@ export class DesignSession {
   begin() {
     this.checkpoint = this.document ? serialize(this.document!) : null;
   }
+  /** 편집 트랜잭션을 마치고 마지막 변경을 전송한다. */
   end() {
+    this.onChange(true);
     const before = this.checkpoint;
     this.checkpoint = null;
 
@@ -84,7 +91,14 @@ export class DesignSession {
       this.past.shift();
     }
   }
+  /** 허용된 로컬 편집을 검증하고 변경을 알린다. */
   edit(action: (document: Document) => void) {
+    const isThisCanEdit1 = !this.canEdit();
+
+    if (isThisCanEdit1) {
+      return;
+    }
+
     const document = this.document;
 
     const missingDocument = !document;
@@ -110,6 +124,7 @@ export class DesignSession {
     }
 
     this.notify();
+    this.onChange(!this.checkpoint);
   }
   validate() {
     const tooLarge =
@@ -145,7 +160,15 @@ export class DesignSession {
     );
     this.notify();
   }
+  /** 단독 편집의 이전 문서 상태를 복원한다. */
   undo() {
+    const isThisCanEditThisCollaboration2 =
+      !this.canEdit() || this.collaboration;
+
+    if (isThisCanEditThisCollaboration2) {
+      return;
+    }
+
     const value = this.past.pop();
 
     const canUndo = value && this.document;
@@ -155,7 +178,15 @@ export class DesignSession {
       this.restore(value);
     }
   }
+  /** 단독 편집에서 취소한 변경을 다시 적용한다. */
   redo() {
+    const isThisCanEditThisCollaboration3 =
+      !this.canEdit() || this.collaboration;
+
+    if (isThisCanEditThisCollaboration3) {
+      return;
+    }
+
     const value = this.future.pop();
 
     const canRedo = value && this.document;

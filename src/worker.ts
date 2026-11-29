@@ -1,4 +1,7 @@
-interface Env {
+import { routeCollaboration } from './collaboration-worker/router';
+import type { CollaborationEnv } from './collaboration-worker/platform';
+export { CollaborationRoom } from './collaboration-worker/room';
+interface Env extends CollaborationEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -12,6 +15,14 @@ export default {
       url.protocol = 'https:';
 
       return Response.redirect(url.href, 308);
+    }
+
+    const isUrlPathnameStartsWithApiCollaboration1 = url.pathname.startsWith(
+      '/api/collaboration/',
+    );
+
+    if (isUrlPathnameStartsWithApiCollaboration1) {
+      return routeCollaboration(request, env);
     }
 
     return env.ASSETS.fetch(request);

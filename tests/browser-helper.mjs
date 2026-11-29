@@ -1,8 +1,12 @@
 ﻿import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
-export async function browser() {
+/** 테스트별 브라우저 프로필과 디버깅 포트를 격리한다. */
+export async function browser({
+  profileName = 'design-browser',
+  port = 9347,
+} = {}) {
   const profile = new URL(
-    '../.verification/design-browser/',
+    '../.verification/' + profileName + '/',
     import.meta.url,
   ).pathname.replace(/^\/([A-Z]:)/, '$1');
   await mkdir(profile, { recursive: true });
@@ -18,7 +22,7 @@ export async function browser() {
       '--in-process-gpu',
       '--no-first-run',
       '--no-default-browser-check',
-      '--remote-debugging-port=9347',
+      '--remote-debugging-port=' + port,
       '--user-data-dir=' + profile,
       'about:blank',
     ],
@@ -33,7 +37,9 @@ export async function browser() {
 
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      const targets = await (await fetch('http://127.0.0.1:9347/json')).json();
+      const targets = await (
+        await fetch('http://127.0.0.1:' + port + '/json')
+      ).json();
       target = targets.find((item) => item.type === 'page');
 
       if (target) {

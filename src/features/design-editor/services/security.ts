@@ -174,7 +174,8 @@ export function identify(document: Document) {
   });
 }
 
-export function parseHtml(source: string) {
+/** HTML을 보안 검증하고 필요한 편집 식별자를 준비한다. */
+export function parseHtml(source: string, collaboration = false) {
   const tooLarge = new Blob([source]).size > MAX_BYTES;
 
   if (tooLarge) {
@@ -190,13 +191,28 @@ export function parseHtml(source: string) {
   }
 
   const warnings = new Set<string>();
-  elements.forEach((element) => cleanElement(element, warnings));
+  elements.forEach((element) => {
+    const internal = collaboration
+      ? [...element.attributes].filter((a) =>
+          /^data-sb-(node|edits|name|free|priority|collaboration)$/.test(
+            a.name,
+          ),
+        )
+      : [];
+    cleanElement(element, warnings);
+    internal.forEach((a) => element.setAttribute(a.name, a.value));
+  });
+  document
+    .querySelectorAll('meta[charset]')
+    .forEach((element) => element.remove());
   const policy = document.createElement('meta');
   policy.httpEquiv = 'Content-Security-Policy';
   policy.content = POLICY;
+  policy.setAttribute(NODE_ATTRIBUTE, 'sb-policy');
   document.head.prepend(policy);
   const charset = document.createElement('meta');
   charset.setAttribute('charset', 'utf-8');
+  charset.setAttribute(NODE_ATTRIBUTE, 'sb-charset');
   document.head.prepend(charset);
   identify(document);
 

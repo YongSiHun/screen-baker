@@ -36,13 +36,19 @@ before(async () => {
     process.execPath,
     [
       'node_modules/vite/bin/vite.js',
+      '--configLoader',
+      'runner',
       '--host',
       '127.0.0.1',
       '--port',
       '5189',
       '--strictPort',
     ],
-    { stdio: 'ignore', windowsHide: true },
+    {
+      env: { ...process.env, VITE_DISABLE_WATCH: 'true' },
+      stdio: 'ignore',
+      windowsHide: true,
+    },
   );
 
   for (let attempt = 0; attempt < 100; attempt++) {

@@ -71,6 +71,7 @@ export function layers(document: Document): Layer[] {
   }));
 }
 
+/** 협업에서도 동일한 식별자를 유지할 편집 스타일시트를 준비한다. */
 function editSheet(document: Document) {
   let style = document.head.querySelector<HTMLStyleElement>(
     'style[data-sb-edits]',
@@ -81,11 +82,27 @@ function editSheet(document: Document) {
   if (missingEditSheet) {
     style = document.createElement('style');
     style.setAttribute('data-sb-edits', '');
-    style.textContent = '@layer baker-' + crypto.randomUUID() + ' {}';
+    const shared = document.documentElement.hasAttribute(
+      'data-sb-collaboration',
+    );
+
+    initializeEditSheet(style, shared);
     document.head.insertBefore(style, document.head.querySelector('style'));
   }
 
   return style!;
+}
+
+/** 편집 방식에 맞는 공통 스타일 식별자를 초기화한다. */
+function initializeEditSheet(style: HTMLStyleElement, shared: boolean) {
+  if (shared) {
+    style.setAttribute(NODE_ATTRIBUTE, 'sb-collaboration-edits');
+  }
+
+  style.textContent =
+    '@layer ' +
+    (shared ? 'baker-collaboration' : 'baker-' + crypto.randomUUID()) +
+    ' {}';
 }
 
 function getRule(sheet: CSSGroupingRule, selector: string) {
