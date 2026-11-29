@@ -2,6 +2,20 @@
   "name": "simple-app-screen-baker",
   "main": "src/worker.ts",
   "compatibility_date": "2026-10-15",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COLLABORATION_ROOMS",
+        "class_name": "CollaborationRoom",
+      },
+    ],
+  },
+  "exports": {
+    "CollaborationRoom": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
