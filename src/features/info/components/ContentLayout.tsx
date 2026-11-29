@@ -16,46 +16,16 @@ export function InfoLink({ href, label }: ContentLink) {
   );
 }
 
-export function Breadcrumbs({ items }: { items: ContentLink[] }) {
-  return (
-    <nav className="content-breadcrumbs" aria-label="현재 위치">
-      <ol>
-        <li>
-          <Link to="/">제작 도구</Link>
-        </li>
-        {items.map((item, index) => (
-          <li key={item.href}>
-            {index === items.length - 1 ? (
-              <span aria-current="page">{item.label}</span>
-            ) : (
-              <Link to={item.href}>{item.label}</Link>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
 export function ContentLayout({
   title,
-  description,
-  kicker,
   children,
-  breadcrumbs,
 }: {
   title: string;
-  description: string;
-  kicker: string;
   children: ReactNode;
-  breadcrumbs?: ContentLink[];
 }) {
   return (
     <main id="main-content" className="document-page shell">
-      <Breadcrumbs items={breadcrumbs ?? [{ label: title, href: '#' }]} />
-      <span className="section-kicker">{kicker}</span>
       <h1>{title}</h1>
-      <p className="lead">{description}</p>
       {children}
     </main>
   );

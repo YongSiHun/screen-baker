@@ -90,6 +90,7 @@ export function DesignPage() {
   useUnsaved(session);
   useEffect(() => {
     useDesign.getState().select([]);
+    useDesign.getState().update({ preview: false });
 
     return () => {
       session.document = null;
@@ -195,7 +196,7 @@ export function DesignPage() {
           }
         }}
       >
-        {left && (
+        {showPanel(source, left) && (
           <fieldset className="collaboration-fieldset" disabled={locked}>
             <LayersPanel session={session} />
           </fieldset>
@@ -211,10 +212,9 @@ export function DesignPage() {
             <div className="welcome-file" aria-hidden="true">
               &lt;/&gt;
             </div>
-            <span className="home-eyebrow">FROM HTML TO YOUR DESIGN</span>
             <h1>화면을 열고, 원하는 대로.</h1>
             <p>
-              AI가 만든 HTML 파일을 여기에 놓아 주세요.
+              HTML 파일을 여기에 놓아 주세요.
               <br />
               요소를 클릭하고 색상, 텍스트, 레이아웃을 다듬을 수 있습니다.
             </p>
@@ -235,7 +235,7 @@ export function DesignPage() {
             </div>
           </main>
         )}
-        {right && (
+        {showPanel(source, right) && (
           <fieldset className="collaboration-fieldset" disabled={locked}>
             <Inspector session={session} />
           </fieldset>
@@ -390,12 +390,7 @@ function DesignToolbar({
           })
         }
       />
-      <button
-        aria-pressed={state.preview}
-        onClick={() => state.update({ preview: !state.preview })}
-      >
-        {state.preview ? '편집으로' : '미리보기'}
-      </button>
+      <PreviewButton available={Boolean(session.document)} />
       <CollaborationControls controller={collaboration} session={session} />
       <ExportMenu session={session} />
     </header>
@@ -424,10 +419,10 @@ function DesignStatus({
 
   return (
     <footer className="design-status">
-      <button onClick={() => setLeft(!left)}>
+      <button disabled={!session.document} onClick={() => setLeft(!left)}>
         {left ? '레이어 접기' : '레이어 펼치기'}
       </button>
-      <button onClick={() => setRight(!right)}>
+      <button disabled={!session.document} onClick={() => setRight(!right)}>
         {right ? '속성 접기' : '속성 펼치기'}
       </button>
       <span>
@@ -478,4 +473,30 @@ function unsavedChanges(session: DesignSession) {
   return session.collaboration
     ? session.hasUnconfirmedChanges()
     : session.dirty;
+}
+
+function PreviewButton({ available }: { available: boolean }) {
+  const state = useDesign();
+
+  return (
+    <span className="disabled-tooltip" tabIndex={available ? undefined : 0}>
+      <button
+        aria-pressed={state.preview}
+        disabled={!available}
+        aria-describedby={available ? undefined : 'preview-unavailable'}
+        onClick={() => state.update({ preview: !state.preview })}
+      >
+        {state.preview ? '편집으로' : '미리보기'}
+      </button>
+      {!available && (
+        <span role="tooltip" id="preview-unavailable">
+          HTML 파일을 열면 미리볼 수 있습니다.
+        </span>
+      )}
+    </span>
+  );
+}
+
+function showPanel(source: string, visible: boolean) {
+  return Boolean(source) && visible;
 }

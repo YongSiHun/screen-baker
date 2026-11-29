@@ -49,7 +49,7 @@ export function EditorHeader({
           onClick={() => void download('zip')}
           title="현재 기기의 전체 슬라이드를 ZIP으로 다운로드"
         >
-          <Icon name="download" size={17} /> ZIP 다운로드 (전체 슬라이드)
+          <Icon name="download" size={17} /> 전체 ZIP
         </button>
         <button
           className="button secondary small"
@@ -57,7 +57,7 @@ export function EditorHeader({
           onClick={() => void download('png')}
           title="현재 선택한 슬라이드를 PNG로 다운로드"
         >
-          <Icon name="download" size={17} /> PNG 다운로드 (현재 슬라이드)
+          <Icon name="download" size={17} /> 현재 PNG
         </button>
       </div>
     </header>

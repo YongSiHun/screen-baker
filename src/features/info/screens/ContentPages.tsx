@@ -10,11 +10,7 @@ import { PRESETS } from '../../export/constants/presets';
 
 export function GuidesPage() {
   return (
-    <ContentLayout
-      title="스크린샷 제작 팁"
-      description="어떤 화면을 고를지, 문구는 어떻게 쓸지 고민될 때 참고해보세요. 처음 제작하는 분에게 필요한 팁을 모았습니다."
-      kicker="제작 팁"
-    >
+    <ContentLayout title="스크린샷 제작 팁">
       <p>
         차근차근 따라 하는 제작 순서는 <Link to="/guide">사용 가이드</Link>,
         스토어 등록 조건은 <Link to="/requirements">플랫폼별 규격</Link>에서
@@ -46,26 +42,14 @@ export function GuideArticlePage() {
 
   if (isMissing) {
     return (
-      <ContentLayout
-        title="제작 팁을 찾을 수 없습니다"
-        description="목록에서 다른 제작 팁을 선택해주세요."
-        kicker="제작 팁 안내"
-      >
+      <ContentLayout title="제작 팁을 찾을 수 없습니다">
         <Link to="/guides">제작 팁 목록</Link>
       </ContentLayout>
     );
   }
 
   return (
-    <ContentLayout
-      title={article.title}
-      description={article.description}
-      kicker={article.category}
-      breadcrumbs={[
-        { label: '제작 팁', href: '/guides' },
-        { label: article.title, href: '/guides/' + article.slug },
-      ]}
-    >
+    <ContentLayout title={article.title}>
       <article>
         <p className="content-date">
           작성 <time dateTime={article.published}>{article.published}</time> ·
@@ -134,11 +118,7 @@ export function GuideArticlePage() {
 
 export function RequirementsPage() {
   return (
-    <ContentLayout
-      title="스토어에 맞는 이미지 크기 확인하기"
-      description="등록할 기기의 이미지 크기와 수량을 확인하세요. 이 도구에서 만들 수 있는 크기도 함께 안내합니다."
-      kicker="플랫폼 규격"
-    >
+    <ContentLayout title="스토어에 맞는 이미지 크기 확인하기">
       <p className="document-callout">
         규격 확인일:{' '}
         <time dateTime={REQUIREMENTS_CHECKED_AT}>
@@ -212,11 +192,7 @@ export function RequirementsPage() {
 
 export function FaqPage() {
   return (
-    <ContentLayout
-      title="자주 묻는 질문"
-      description="무료 이용부터 이미지 저장과 다운로드까지, 이용하면서 궁금할 수 있는 내용을 모았습니다."
-      kicker="이용 도움말"
-    >
+    <ContentLayout title="자주 묻는 질문">
       <div className="faq-list">
         {FAQ.map((item) => (
           <details key={item.id} id={item.id}>

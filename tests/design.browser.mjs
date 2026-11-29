@@ -213,6 +213,40 @@ describe('real browser HTML design editing', () => {
     assert.equal(result.undone, 'absolute');
     assert.equal(result.redone, result.restored.position);
   });
+
+  it('applies quick layout atomically, respects class scope, and undoes once', async () => {
+    const result = await run(
+      `session.reset();const {applyStyles}=await import('/src/features/design-editor/services/quickActions.ts');const before=session.past.length;applyStyles(session,[id()],{display:'flex','flex-direction':'column',gap:'24px'},{...scope,scope:'class',className:'card'});const styles=[...session.document.querySelectorAll('.card')].map(el=>{const css=session.document.defaultView.getComputedStyle(el);return [css.display,css.flexDirection,css.gap]});const count=session.past.length-before;session.undo();const undone=session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).display;session.redo();return {styles,count,undone,redone:session.document.defaultView.getComputedStyle(session.document.querySelector('#first')).gap};`,
+    );
+    assert.ok(
+      result.styles.every((values) => values.join() === 'flex,column,24px'),
+    );
+    assert.equal(result.count, 1);
+    assert.notEqual(result.undone, 'flex');
+    assert.equal(result.redone, '24px');
+  });
+  it('matches border-box sizes and pastes appearance without overwriting content or placement', async () => {
+    const result = await run(
+      `session.reset();const {applyStyles,matchSize,copyAppearance}=await import('/src/features/design-editor/services/quickActions.ts');const first=session.document.querySelector('#first'),second=session.document.querySelector('#second');const ids=[model.nodeId(first),model.nodeId(second)];const reference=first.getBoundingClientRect().width;matchSize(session,ids,'width',scope);const matched=second.getBoundingClientRect().width;session.undo();const restored=second.getBoundingClientRect().width;const currentFirst=session.document.querySelector('#first'),currentSecond=session.document.querySelector('#second');const text=currentSecond.textContent;const position=session.document.defaultView.getComputedStyle(currentSecond).position;session.style([ids[0]],'background-color','#ff0000',scope);const before=session.past.length;applyStyles(session,[ids[1]],copyAppearance(currentFirst),scope);return {reference,matched,restored,count:session.past.length-before,text:currentSecond.textContent===text,position:session.document.defaultView.getComputedStyle(currentSecond).position===position,color:session.document.defaultView.getComputedStyle(currentSecond).backgroundColor,html:session.html()};`,
+    );
+    assert.equal(result.matched, result.reference);
+    assert.notEqual(result.restored, result.matched);
+    assert.equal(result.count, 1);
+    assert.equal(result.text, true);
+    assert.equal(result.position, true);
+    assert.equal(result.color, 'rgb(255, 0, 0)');
+    assert.ok(result.html.includes('rgb(255, 0, 0)'));
+  });
+
+  it('explains unavailable preview on keyboard focus', async () => {
+    await b.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    const result = await run(
+      `const wrapper=document.querySelector('.disabled-tooltip');wrapper.focus();return {disabled:wrapper.querySelector('button').disabled,tooltip:getComputedStyle(wrapper.querySelector('[role=tooltip]')).display,text:wrapper.querySelector('[role=tooltip]').textContent};`,
+    );
+    assert.equal(result.disabled, true);
+    assert.equal(result.tooltip, 'block');
+    assert.match(result.text, /HTML/);
+  });
   it('opens a file through the editor UI and synchronizes canvas and layer selection', async () => {
     await run(
       `frame.remove();const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(fixture)}],'ui-fixture.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
@@ -382,5 +416,46 @@ describe('real browser HTML design editing', () => {
       screenshot: true,
       design: true,
     });
+  });
+  it('uses quick design controls and preserves copied styles across deselection', async () => {
+    await run(
+      `window.confirm=()=>true;const transfer=new DataTransfer();transfer.items.add(new File(['<main><div id="source" style="background:#ff0000;padding:10px"><p>Source</p><p>Second</p></div><div id="target" style="background:#0000ff">Target</div></main>'],'quick.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
+    );
+    await until(
+      `!!document.querySelector('iframe')?.contentDocument.querySelector('#source')`,
+    );
+    const select = async (selector) => {
+      await run(
+        `const store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;const el=document.querySelector('iframe').contentDocument.querySelector(` +
+          JSON.stringify(selector) +
+          `);store.getState().select(el?[el.getAttribute('data-sb-node')]:[]);`,
+      );
+      await wait(50);
+    };
+
+    const click = async (text) =>
+      run(
+        `[...document.querySelectorAll('.quick-design button')].find(button=>button.textContent===` +
+          JSON.stringify(text) +
+          `).click();`,
+      );
+    await select('#source');
+    await click('세로 ↓');
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentWindow.getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('#source')).flexDirection`,
+      ),
+      'column',
+    );
+    await click('스타일 복사');
+    await select('#missing');
+    await select('#target');
+    await click('스타일 붙여넣기');
+    assert.deepEqual(
+      await b.evaluate(
+        `(()=>{const f=document.querySelector('iframe'),el=f.contentDocument.querySelector('#target');return {text:el.textContent,color:f.contentWindow.getComputedStyle(el).backgroundColor,preview:document.querySelector('.disabled-tooltip button').disabled};})()`,
+      ),
+      { text: 'Target', color: 'rgb(255, 0, 0)', preview: false },
+    );
   });
 });

@@ -19,6 +19,7 @@ import { readImage } from '../services/export';
 import type { DesignSession } from '../services/session';
 import { ColorField } from './ColorField';
 import { GradientEditor } from './GradientEditor';
+import { QuickDesign } from './QuickDesign';
 
 function StyleField({
   property,
@@ -91,6 +92,9 @@ function StyleField({
 
 export function Inspector({ session }: { session: DesignSession }) {
   const state = useDesign();
+  const [appearance, setAppearance] = useState<Record<string, string> | null>(
+    null,
+  );
   const document = session.document;
   const elements = document ? selectedElements(document, state.selected) : [];
   const element = elements[0];
@@ -111,6 +115,12 @@ export function Inspector({ session }: { session: DesignSession }) {
       {element ? (
         <>
           <ScopeEditor classes={commonClasses(elements)} session={session} />
+          <QuickDesign
+            session={session}
+            elements={elements}
+            appearance={appearance}
+            setAppearance={setAppearance}
+          />
           <ComponentProperties
             session={session}
             element={element}
@@ -329,7 +339,7 @@ function ComponentProperties({
         />
       </label>
       <label>
-        텍스트 (직접 하위 텍스트)
+        텍스트
         <textarea
           key={state.selected.join() + directText(element)}
           defaultValue={directText(element)}
@@ -382,8 +392,7 @@ function ComponentProperties({
         이전 배치로 복원
       </button>
       <p className="design-hint">
-        기본 드래그는 문서 순서를 유지합니다. 자유 배치는 absolute 위치로
-        전환합니다. 이전 배치로 복원하면 전환 전 위치와 크기로 돌아갑니다.
+        자유 배치는 문서 흐름에서 분리됩니다. 반응형 화면도 확인하세요.
       </p>
       {element.localName === 'img' && (
         <>
@@ -473,9 +482,6 @@ function PropertySection({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{group.title}</summary>
-      {open && group.title === '레이아웃' && (
-        <LayoutPresets session={session} />
-      )}
       {open &&
         group.fields.map((property) => (
           <StyleField
@@ -492,52 +498,5 @@ function PropertySection({
           />
         ))}
     </details>
-  );
-}
-
-function LayoutPresets({ session }: { session: DesignSession }) {
-  const state = useDesign();
-  const presets: Record<string, Record<string, string>> = {
-    row: { display: 'flex', 'flex-direction': 'row' },
-    column: { display: 'flex', 'flex-direction': 'column' },
-    grid2: {
-      display: 'grid',
-      'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
-    },
-    grid3: {
-      display: 'grid',
-      'grid-template-columns': 'repeat(3, minmax(0, 1fr))',
-    },
-    grid4: {
-      display: 'grid',
-      'grid-template-columns': 'repeat(4, minmax(0, 1fr))',
-    },
-  };
-
-  return (
-    <label>
-      빠른 배치
-      <select
-        aria-label="빠른 레이아웃 배치"
-        defaultValue=""
-        onChange={(event) => {
-          session.begin();
-          Object.entries(presets[event.target.value]).forEach(
-            ([property, value]) =>
-              session.style(state.selected, property, value, state),
-          );
-          session.end();
-        }}
-      >
-        <option value="" disabled>
-          배치 선택
-        </option>
-        <option value="row">가로로 나란히</option>
-        <option value="column">세로로 쌓기</option>
-        <option value="grid2">동일한 너비의 2열</option>
-        <option value="grid3">동일한 너비의 3열</option>
-        <option value="grid4">동일한 너비의 4열</option>
-      </select>
-    </label>
   );
 }

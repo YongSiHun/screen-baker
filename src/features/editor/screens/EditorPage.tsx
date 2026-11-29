@@ -93,10 +93,6 @@ export function EditorPage() {
           <Link to="/privacy">개인정보처리방침</Link>
           <Link to="/terms">이용약관</Link>
         </nav>
-        <p>
-          브라우저에서 앱 화면과 문구를 편집하고 PNG·ZIP으로 저장하세요. 작업은
-          현재 탭에만 유지됩니다.
-        </p>
         <SiteCredits />
       </footer>
     </div>

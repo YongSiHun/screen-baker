@@ -33,3 +33,7 @@ yarn build                     # Prod 빌드
 yarn preview                   # 로컬 HTTPS
 yarn deploy                    # CF 배포
 ```
+
+## UI 디자인 기준
+
+화면을 추가하거나 수정할 때는 [디자인 컨벤션](docs/design-conventions.md)의 글자 크기, 여백, 문구와 상태 표시 기준을 따릅니다.

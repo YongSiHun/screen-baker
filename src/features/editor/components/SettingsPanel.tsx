@@ -16,7 +16,6 @@ export const SettingsPanel = memo(function SettingsPanel({
     <aside className="settings-panel">
       <div className="panel-heading">
         <h2>디자인 설정</h2>
-        <span>프로젝트 공통</span>
       </div>
       <ScreenshotUpload kind={kind} preset={preset} onUploading={onUploading} />
       <TemplateSettings />

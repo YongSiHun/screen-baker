@@ -93,7 +93,6 @@ export const SlideList = memo(function SlideList({ kind }: DeviceKindProps) {
         <h2>
           스크린샷 <span>{slides.length}</span>
         </h2>
-        <span>이미지마다 다른 이야기를 담아보세요</span>
         <button className="text-button" onClick={add}>
           <Icon name="plus" size={16} /> 이미지 추가
         </button>

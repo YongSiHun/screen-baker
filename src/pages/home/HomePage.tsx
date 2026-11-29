@@ -5,7 +5,10 @@ export function HomePage() {
     <div className="baker-home">
       <header className="shell nav-inner">
         <Brand />
-        <Link to="/guide">사용 가이드 ↗</Link>
+        <nav aria-label="서비스 안내">
+          <Link to="/about">서비스 소개</Link>
+          <Link to="/guide">사용 가이드 ↗</Link>
+        </nav>
       </header>
       <main className="shell">
         <span className="home-eyebrow">YOUR IDEAS, FRESHLY BAKED</span>
@@ -15,7 +18,7 @@ export function HomePage() {
           <em>두 가지 방법.</em>
         </h1>
         <p className="home-intro">
-          앱 스크린샷부터 AI가 만든 HTML까지.
+          앱 스크린샷부터 HTML 디자인까지.
           <br />
           브라우저에서 다듬고, 완성된 디자인을 가져가세요.
         </p>
@@ -71,7 +74,7 @@ export function HomePage() {
             <span className="home-eyebrow">02 / HTML DESIGN</span>
             <h2>화면 디자인</h2>
             <p>
-              AI가 만든 HTML을 열고 요소를 선택해
+              HTML 파일을 열고 요소를 선택해
               <br />
               레이아웃, 색상, 텍스트를 직접 다듬으세요.
             </p>

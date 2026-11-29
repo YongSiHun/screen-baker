@@ -147,15 +147,9 @@ export function StyleSettings({ kind }: DeviceKindProps) {
         ))}
       </div>
       <div className="two-fields">
-        <label className="field">
-          폰트
-          <select
-            value={currentDesign.font}
-            onChange={() => design({ font: 'Pretendard' })}
-          >
-            <option>Pretendard</option>
-          </select>
-        </label>
+        <div className="field">
+          폰트<span className="font-value">Pretendard</span>
+        </div>
         <label className="field">
           굵기
           <select
@@ -197,10 +191,6 @@ export function StyleSettings({ kind }: DeviceKindProps) {
           </select>
         </label>
       </div>
-      <p className="field-help">
-        기본 프레임은 출력 기기에 맞춰 적용돼요. 원하는 외형을 직접 선택할 수도
-        있어요.
-      </p>
     </section>
   );
 }

@@ -6,41 +6,8 @@ import { ContentLayout, InfoLink, ToolLink } from '../components/ContentLayout';
 
 export function GuidePage() {
   return (
-    <ContentLayout
-      title="스크린샷 제작과 디자인 편집 사용 가이드"
-      description="앱 스크린샷을 제작하거나 HTML 디자인을 편집하는 방법을 순서대로 확인하세요."
-      kicker="사용 가이드"
-    >
-      <p className="document-callout">
-        컴퓨터의 넓은 화면에서 사용해주세요. 작업은 자동 저장되지 않으므로
-        새로고침하거나 탭을 닫기 전에 이미지 또는 편집한 HTML을 다운로드하세요.
-      </p>
-      <nav className="content-toc" aria-label="편집 도구 바로가기">
-        <Link to="/screenshot">스크린샷 제작 열기</Link> ·{' '}
-        <a href="#design-editing">HTML 디자인 편집 방법</a> ·{' '}
-        <Link to="/design">디자인 편집기 열기</Link>
-      </nav>
+    <ContentLayout title="스크린샷 제작과 디자인 편집 사용 가이드">
       <h2>앱 스크린샷 제작</h2>
-      <nav className="content-toc" aria-label="제작 단계 바로가기">
-        <ol>
-          {WORKFLOW.map((step, i) => (
-            <li key={step.title}>
-              <a
-                href={
-                  '#' +
-                  (i === 5
-                    ? 'downloads'
-                    : i === 6
-                      ? 'submission'
-                      : 'step-' + (i + 1))
-                }
-              >
-                {step.title}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
       <ol className="workflow-steps">
         {WORKFLOW.map((step, i) => (
           <li
@@ -53,7 +20,7 @@ export function GuidePage() {
               {String(i + 1).padStart(2, '0')}
             </span>
             <div>
-              <h2>{step.title}</h2>
+              <h3>{step.title}</h3>
               <p>{step.instruction}</p>
               <p className="workflow-check">
                 <strong>확인해주세요</strong> {step.check}
@@ -65,9 +32,8 @@ export function GuidePage() {
       <section className="document-callout">
         <h2>스토어에 올리기 전에</h2>
         <p>
-          필요한 이미지 크기와 수량은{' '}
-          <Link to="/requirements">플랫폼 규격</Link>에서 확인하세요. 스토어의
-          등록 화면과 기준은 바뀔 수 있으니 아래 공식 안내도 함께 확인해주세요.
+          이미지 크기와 수량은 <Link to="/requirements">플랫폼 규격</Link>에서
+          확인하고, 등록 전 최신 공식 안내를 확인하세요.
         </p>
         <ul>
           <li>
@@ -88,41 +54,35 @@ export function GuidePage() {
         <h2>HTML 디자인 편집</h2>
         <ol>
           <li>
-            <strong>HTML 열기:</strong> <Link to="/design">디자인 편집기</Link>
-            에서 단일 HTML 파일을 열거나 예제로 시작하세요. CSS와 이미지가 파일
-            안에 포함된 문서를 준비하세요. 스크립트와 외부 리소스는 제한되므로
-            원본과 달라질 수 있습니다.
+            <strong>파일 열기.</strong> <Link to="/design">디자인 편집기</Link>
+            에 단일 HTML 파일을 놓으세요. CSS와 이미지가 포함된 파일을
+            사용하세요. 외부 리소스와 스크립트는 지원하지 않습니다.
           </li>
           <li>
-            <strong>요소 선택:</strong> 화면의 요소나 왼쪽 레이어를 선택하세요.
-            Ctrl/Cmd를 누르면 여러 요소를 선택할 수 있습니다. 레이어를
-            검색하거나 하위 목록을 접고 펼칠 수 있고, 표시 버튼으로 요소를
-            숨기거나 다시 보일 수 있습니다.
+            <strong>요소 선택.</strong> 화면이나 레이어에서 선택하세요. Ctrl/Cmd
+            + 클릭으로 여러 요소를 선택하고, 더블 클릭으로 텍스트를 편집합니다.
           </li>
           <li>
-            <strong>디자인 수정:</strong> 오른쪽 패널에서 텍스트, 크기, 위치,
-            여백, 색상과 테두리를 수정하세요. 개별 요소와 공통 클래스의 적용
-            범위를 확인하고, 화면 너비와 반응형 편집 옵션으로 크기별 디자인을
-            조정하세요.
+            <strong>디자인 수정.</strong> 오른쪽 패널에서 색상·크기·여백을
+            조절하세요. 수정 범위를 선택한 요소 또는 공통 클래스로 지정하고,
+            반응형 구간별로 적용할 수 있습니다.
           </li>
           <li>
-            <strong>배치 조정:</strong> 요소를 끌어 순서나 위치를 바꾸고
-            모서리로 크기를 조절하세요. 레이어를 다른 레이어에 놓으면 부모가
-            바뀝니다. 자유 배치로 전환하면 absolute 위치로 이동하며, 이전 배치로
-            복원 버튼으로 전환 전 위치와 크기로 돌아갈 수 있습니다. 이후 변경한
-            텍스트와 색상은 유지됩니다.
+            <strong>배치와 스타일.</strong> 빠른 디자인에서 가로·세로 자동 배치,
+            간격과 정렬을 조절하세요. 여러 요소의 너비·높이를 맞추거나 스타일을
+            복사해 적용할 수 있습니다.
           </li>
           <li>
-            <strong>확인과 저장:</strong> 실행 취소·다시 실행과 미리보기로
-            결과를 확인하세요. 계속 편집할 결과는 HTML로 저장해 다시 열고,
-            이미지는 PNG 또는 JPEG로 내보내세요. 화면 범위·배율·투명 배경 등의
-            옵션을 확인하세요.
+            <strong>직접 조절.</strong> 끌어서 순서를 바꾸고 모서리로 크기를
+            조절하세요. 자유 배치는 문서 흐름에서 요소를 분리합니다. 이전 배치로
+            복원하면 텍스트와 색상을 유지한 채 배치를 되돌립니다.
+          </li>
+          <li>
+            <strong>저장.</strong> 미리보기로 확인한 뒤 HTML 또는 PNG·JPEG로
+            내보내세요. 계속 편집하려면 <strong>HTML로 저장</strong>하세요. 자동
+            저장은 제공하지 않습니다.
           </li>
         </ol>
-        <p className="document-callout">
-          디자인 편집도 자동 저장되지 않습니다. 탭을 닫기 전에 HTML을
-          다운로드하세요.
-        </p>
       </section>
       <h2>스크린샷 제작이 잘 안 될 때 확인해보세요</h2>
       <ul>
@@ -314,11 +274,7 @@ export function TermsPage() {
 
 export function AboutPage() {
   return (
-    <ContentLayout
-      title="스크린샷 제작부터 HTML 디자인 편집까지"
-      description="Simple App Screen Baker는 앱 소개 이미지 제작과 HTML 디자인 편집을 브라우저에서 제공하는 무료 도구입니다."
-      kicker="서비스 소개"
-    >
+    <ContentLayout title="스크린샷 제작부터 HTML 디자인 편집까지">
       <h2>앱 화면만 준비해오세요</h2>
       <p>
         어디에 무엇을 놓을지 처음부터 고민하지 않아도 괜찮습니다. 준비한 앱
@@ -343,9 +299,9 @@ export function AboutPage() {
       </div>
       <h2>HTML 디자인도 직접 편집하세요</h2>
       <p>
-        AI가 만들었거나 직접 작성한 HTML을 열어 텍스트, 색상, 크기와 배치를
-        다듬을 수 있습니다. 레이어와 반응형 스타일을 편집한 뒤 HTML 또는
-        PNG·JPEG로 저장하세요. <Link to="/design">디자인 편집 시작하기</Link>
+        HTML 파일을 열어 텍스트, 색상, 크기와 배치를 다듬을 수 있습니다.
+        레이어와 반응형 스타일을 편집한 뒤 HTML 또는 PNG·JPEG로 저장하세요.{' '}
+        <Link to="/design">디자인 편집 시작하기</Link>
       </p>
       <h2>이런 작업을 할 수 있어요</h2>
       <ul>
