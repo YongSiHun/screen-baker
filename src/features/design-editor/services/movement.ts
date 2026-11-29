@@ -1,6 +1,30 @@
 ﻿import { applyStyle, elementById, nodeId, selectedElements } from './document';
 import type { EditScope } from './document';
 import type { DesignSession } from './session';
+
+export function svgChild(element: Element) {
+  return element.parentElement?.namespaceURI === 'http://www.w3.org/2000/svg';
+}
+
+function moveSvg(
+  document: Document,
+  element: HTMLElement,
+  dx: number,
+  dy: number,
+  scope: EditScope,
+) {
+  const computed = document.defaultView!.getComputedStyle(element);
+  const values = computed.translate.split(' ');
+  const [x, y] = values.map((value) => parseFloat(value) || 0);
+  applyStyle(
+    document,
+    [nodeId(element)],
+    'translate',
+    `${x + dx}px ${(y || 0) + dy}px`,
+    { ...scope, scope: 'element' },
+  );
+}
+
 export function movePosition(
   session: DesignSession,
   ids: string[],
@@ -10,6 +34,14 @@ export function movePosition(
 ) {
   session.edit((document) =>
     selectedElements(document, ids).forEach((element) => {
+      const shape = svgChild(element);
+
+      if (shape) {
+        moveSvg(document, element, dx, dy, scope);
+
+        return;
+      }
+
       const computed = document.defaultView!.getComputedStyle(element);
       const positioned = ['absolute', 'fixed', 'relative', 'sticky'].includes(
         computed.position,
@@ -202,6 +234,18 @@ function placeFlow(
 }
 
 export function localDelta(element: Element, dx: number, dy: number) {
+  const shape = svgChild(element);
+
+  if (shape) {
+    const parent = element.parentElement as unknown as SVGGraphicsElement;
+    const inverse = parent.getScreenCTM()!.inverse();
+
+    return {
+      x: dx * inverse.a + dy * inverse.c,
+      y: dx * inverse.b + dy * inverse.d,
+    };
+  }
+
   let matrix = new DOMMatrix();
   let current: Element | null = element;
 

@@ -47,15 +47,15 @@ after(async () => {
   await server?.close();
 });
 
-async function openFile() {
+async function openFile(html = source, ready = '.intro h1') {
   await run(
-    `window.confirm=()=>true;window.previousDocument=document.querySelector('iframe')?.contentDocument;const t=new DataTransfer();t.items.add(new File([${JSON.stringify(source)}],'home_screen.html',{type:'text/html'}));const i=document.querySelector('input[type=file]');i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));`,
+    `window.confirm=()=>true;window.previousDocument=document.querySelector('iframe')?.contentDocument;const t=new DataTransfer();t.items.add(new File([${JSON.stringify(html)}],'home_screen.html',{type:'text/html'}));const i=document.querySelector('input[type=file]');i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));`,
   );
   await until(
-    `document.querySelector('iframe')?.contentDocument!==window.previousDocument && !!document.querySelector('iframe')?.contentDocument.querySelector('.intro h1')`,
+    `document.querySelector('iframe')?.contentDocument!==window.previousDocument && !!document.querySelector('iframe')?.contentDocument.querySelector(${JSON.stringify(ready)})`,
   );
   await until(
-    `Number(document.querySelector('.design-layers .panel-title span')?.textContent)>2`,
+    `Number(document.querySelector('.design-layers .panel-title span')?.textContent)>=2`,
   );
 }
 
@@ -97,15 +97,19 @@ async function drag(p, during = async () => {}) {
     y: p.y + 13,
     buttons: 1,
   });
-  await during();
-  await b.send('Input.dispatchMouseEvent', {
-    type: 'mouseReleased',
-    x: p.x + 26,
-    y: p.y + 13,
-    button: 'left',
-    buttons: 0,
-    clickCount: 1,
-  });
+
+  try {
+    await during();
+  } finally {
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: p.x + 26,
+      y: p.y + 13,
+      button: 'left',
+      buttons: 0,
+      clickCount: 1,
+    });
+  }
 }
 
 it('moves a grid card without a modifier and undoes the move', async () => {
@@ -132,10 +136,132 @@ it('moves a grid card without a modifier and undoes the move', async () => {
   );
 });
 
+async function historyKey(redo = false) {
+  const modifiers = redo ? 10 : 2;
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'z',
+    code: 'KeyZ',
+    modifiers,
+  });
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'z',
+    code: 'KeyZ',
+    modifiers,
+  });
+}
+
+it('undoes and redoes a move even after clicking into unchanged text', async () => {
+  await openFile();
+  await drag(await point('.intro h1'));
+  await click(await point('.intro h1'));
+  await until(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').isContentEditable`,
+  );
+  await historyKey();
+  assert.equal(
+    await run(
+      `const f=document.querySelector('iframe');return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.intro h1')).position;`,
+    ),
+    'static',
+  );
+  await historyKey(true);
+  assert.equal(
+    await run(
+      `const f=document.querySelector('iframe');return Math.round(parseFloat(f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.intro h1')).left));`,
+    ),
+    40,
+  );
+});
+
+it('undoes uncommitted canvas text and can redo it with the keyboard', async () => {
+  await openFile();
+  const original = await b.evaluate(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+  );
+  await click(await point('.intro h1'));
+  await b.send('Input.insertText', { text: 'UNDO' });
+  await historyKey();
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+    ),
+    original,
+  );
+  await historyKey(true);
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent.length`,
+    ),
+    original.length + 4,
+  );
+});
+
+const nested =
+  '<style>body{margin:0}main{padding:24px}#deep{width:160px;height:40px;background:#ddd}svg{display:block;width:100px;height:100px}input{display:block;width:150px}</style><main><section><div><div><div><div id="deep">Deep child</div><svg viewBox="0 0 50 50"><g transform="translate(5 5)"><rect id="shape" x="5" y="5" width="20" height="20" fill="red"/></g></svg><input id="field" value="Nested input"></div></div></div></section></main>';
+
+for (const selector of ['#deep', '#shape', '#field']) {
+  it(
+    'moves nested child ' +
+      selector +
+      ' under the cursor without moving its parent',
+    async () => {
+      await openFile(nested, '#deep');
+      await run(
+        `const e=document.querySelector('iframe').contentDocument.querySelector(${JSON.stringify(selector)});const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();window.nestedBefore={x:r.x,y:r.y,px:p.x,py:p.y};`,
+      );
+      await drag(await point(selector), async () => {
+        await until(
+          `(()=>{const e=document.querySelector('iframe').contentDocument.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return Math.abs(r.x-window.nestedBefore.x-40)<1})()`,
+        );
+        assert.deepEqual(
+          await run(
+            `const e=document.querySelector('iframe').contentDocument.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();return [Math.round(r.x-window.nestedBefore.x),Math.round(r.y-window.nestedBefore.y)];`,
+          ),
+          [40, 20],
+        );
+      });
+    },
+  );
+}
+
+it('keeps the context menu visible at the bottom right and deletes the target', async () => {
+  await openFile(
+    '<style>body{margin:0}#bottom{position:absolute;right:0;bottom:0;width:80px;height:40px;background:red}</style><div id="bottom">Bottom</div>',
+    '#bottom',
+  );
+  const p = await point('#bottom');
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...p,
+    button: 'right',
+    buttons: 2,
+    clickCount: 1,
+  });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...p,
+    button: 'right',
+    buttons: 0,
+    clickCount: 1,
+  });
+  await until(`!!document.querySelector('.design-context')`);
+  const target = await run(
+    `const menu=document.querySelector('.design-context'),r=menu.getBoundingClientRect(),button=[...menu.querySelectorAll('button')].find(e=>e.textContent.includes('삭제')),b=button.getBoundingClientRect();return {visible:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===button,x:b.x+b.width/2,y:b.y+b.height/2};`,
+  );
+  assert.equal(target.visible, true);
+  assert.equal(target.hit, true);
+  await click({ x: target.x, y: target.y });
+  await until(
+    `!document.querySelector('iframe').contentDocument.querySelector('#bottom')`,
+  );
+});
+
 it('drags the pressed child even when its parent was selected', async () => {
   await openFile();
   await run(
-    `const label=[...document.querySelectorAll('.layer-row > span')].find(e=>e.title.startsWith('article .feature'));if(!label)throw Error('Missing card layer');label.click();`,
+    `const d=document.querySelector('iframe').contentDocument,store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;store.getState().select([d.querySelector('.feature').getAttribute('data-sb-node')]);`,
   );
   const p = await point('.feature h3');
   await drag(p);

@@ -9,7 +9,13 @@ import {
   selectedElements,
   directText,
 } from '../services/document';
-import { dropFlow, movePosition, localDelta } from '../services/movement';
+import {
+  dropFlow,
+  movePosition,
+  localDelta,
+  svgChild,
+} from '../services/movement';
+import { DesignContextMenu } from './DesignContextMenu';
 import { handleShortcut, typingTarget } from '../hooks/useDesignShortcuts';
 import { editInlineText } from '../services/inlineText';
 import type { DesignSession } from '../services/session';
@@ -155,7 +161,13 @@ export function DesignCanvas({
         useDesign.getState().select([nodeId(element)]);
       }
 
-      setMenu({ x: event.clientX, y: event.clientY });
+      finishText();
+      const frame = iframe.current!.getBoundingClientRect();
+      const zoom = useDesign.getState().zoom;
+      setMenu({
+        x: frame.left + event.clientX * zoom,
+        y: frame.top + event.clientY * zoom,
+      });
     };
 
     const editTextOnClick = (element: HTMLElement, event: PointerEvent) => {
@@ -200,7 +212,7 @@ export function DesignCanvas({
       const fromFrame = event.currentTarget === document;
 
       if (fromFrame) {
-        handleShortcut(event, session);
+        handleShortcut(event, session, finishText);
       }
     };
 
@@ -440,13 +452,18 @@ export function DesignCanvas({
           <CanvasOverlays
             boxes={boxes}
             hover={hover}
-            menu={menu}
-            setMenu={setMenu}
             resizeStart={resizeStart}
             session={session}
           />
         </div>
       </div>
+      {menu && !state.preview && (
+        <DesignContextMenu
+          point={menu}
+          close={() => setMenu(null)}
+          session={session}
+        />
+      )}
     </main>
   );
 }
@@ -454,19 +471,10 @@ export function DesignCanvas({
 type OverlayProps = {
   boxes: Box[];
   hover: Box | null;
-  menu: { x: number; y: number } | null;
-  setMenu: (value: { x: number; y: number } | null) => void;
   resizeStart: (event: React.PointerEvent, id: string, corner: string) => void;
   session: DesignSession;
 };
-function CanvasOverlays({
-  boxes,
-  hover,
-  menu,
-  setMenu,
-  resizeStart,
-  session,
-}: OverlayProps) {
+function CanvasOverlays({ boxes, hover, resizeStart, session }: OverlayProps) {
   const state = useDesign();
 
   const previewing = state.preview;
@@ -516,44 +524,6 @@ function CanvasOverlays({
           ))}
         </div>
       ))}
-      {menu && (
-        <div className="design-context" style={{ left: menu.x, top: menu.y }}>
-          <button
-            onClick={() => {
-              session.copy(state.selected);
-              setMenu(null);
-            }}
-          >
-            복사 <small>⌘/Ctrl+C</small>
-          </button>
-          <button
-            disabled={!session.clipboard}
-            onClick={() => {
-              state.select(session.paste(state.selected[0]));
-              setMenu(null);
-            }}
-          >
-            붙여넣기 <small>⌘/Ctrl+V</small>
-          </button>
-          <button
-            onClick={() => {
-              state.select(session.duplicate(state.selected));
-              setMenu(null);
-            }}
-          >
-            복제 <small>⌘/Ctrl+D</small>
-          </button>
-          <button
-            onClick={() => {
-              session.remove(state.selected);
-              state.select([]);
-              setMenu(null);
-            }}
-          >
-            삭제 <small>Delete</small>
-          </button>
-        </div>
-      )}
     </div>
   );
 }
@@ -571,11 +541,7 @@ function pointerSelection(selected: string[], id: string, multi: boolean) {
 }
 
 function editablePointer(event: PointerEvent) {
-  return (
-    !useDesign.getState().preview &&
-    event.button === 0 &&
-    (!typingTarget(event.target) || Boolean(textEditor(event.target)))
-  );
+  return !useDesign.getState().preview && event.button === 0;
 }
 
 function textEditor(target: EventTarget | null) {
@@ -638,9 +604,7 @@ function startDrag(
     return;
   }
 
-  const positioned = ['absolute', 'fixed', 'relative', 'sticky'].includes(
-    document.defaultView!.getComputedStyle(element).position,
-  );
+  const positioned = freelyPositioned(element);
   const reorder = event.altKey && !positioned && canReorder(element);
   let lastX = event.clientX;
   let lastY = event.clientY;
@@ -778,4 +742,14 @@ function canReorder(element: HTMLElement) {
 
 function modifier(event: MouseEvent) {
   return event.ctrlKey || event.metaKey;
+}
+
+function freelyPositioned(element: Element) {
+  const position =
+    element.ownerDocument.defaultView!.getComputedStyle(element).position;
+
+  return (
+    svgChild(element) ||
+    ['absolute', 'fixed', 'relative', 'sticky'].includes(position)
+  );
 }

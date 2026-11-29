@@ -2158,7 +2158,10 @@ select {
   z-index: 4;
 }
 .design-context {
-  position: absolute;
+  position: fixed;
+  z-index: 100;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   width: 220px;
   background: white;
   padding: 6px;

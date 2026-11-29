@@ -60,6 +60,7 @@ before(async () => {
         'react/jsx-dev-runtime',
         'react/jsx-runtime',
         'react-dom/client',
+        'react-dom',
         'zustand',
       ],
     },

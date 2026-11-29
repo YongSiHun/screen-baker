@@ -77,7 +77,26 @@ function ignoreShortcut(event: KeyboardEvent) {
   return typingTarget(event.target) || useDesign.getState().preview;
 }
 
-export function handleShortcut(event: KeyboardEvent, session: DesignSession) {
+function finishHistoryEdit(event: KeyboardEvent, finishEditing: () => void) {
+  const history =
+    (event.ctrlKey || event.metaKey) &&
+    ['z', 'y'].includes(event.key.toLowerCase());
+  const editor = (event.target as Element | null)?.closest(
+    '[data-sb-text-edit]',
+  );
+  const editingHistory = history && editor && !useDesign.getState().preview;
+
+  if (editingHistory) {
+    finishEditing();
+  }
+}
+
+export function handleShortcut(
+  event: KeyboardEvent,
+  session: DesignSession,
+  finishEditing = () => {},
+) {
+  finishHistoryEdit(event, finishEditing);
   const state = useDesign.getState();
   const ignoreEditorShortcut = ignoreShortcut(event);
 
