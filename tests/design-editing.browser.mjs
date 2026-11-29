@@ -131,7 +131,7 @@ it('moves a grid card without a modifier and undoes the move', async () => {
   );
 });
 
-it('drags a selected card from its nested text and allows clicking into that text', async () => {
+it('drags the pressed child even when its parent was selected', async () => {
   await openFile();
   await run(
     `const label=[...document.querySelectorAll('.layer-row > span')].find(e=>e.title.startsWith('article .feature'));if(!label)throw Error('Missing card layer');label.click();`,
@@ -140,17 +140,24 @@ it('drags a selected card from its nested text and allows clicking into that tex
   await drag(p);
   assert.deepEqual(
     await run(
-      `const f=document.querySelector('iframe'),s=f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.feature'));return [Math.round(parseFloat(s.left)),Math.round(parseFloat(s.top))];`,
+      `const f=document.querySelector('iframe'),d=f.contentDocument,s=f.contentWindow.getComputedStyle(d.querySelector('.feature h3'));return {child:[Math.round(parseFloat(s.left)),Math.round(parseFloat(s.top))],parent:f.contentWindow.getComputedStyle(d.querySelector('.feature')).position,sibling:f.contentWindow.getComputedStyle(d.querySelector('.feature p')).position};`,
     ),
-    [40, 20],
+    { child: [40, 20], parent: 'static', sibling: 'static' },
   );
-  const moved = await point('.feature h3');
-  await click(moved);
   assert.equal(
     await run(
       `const f=document.querySelector('iframe'),store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;return store.getState().selected[0]===f.contentDocument.querySelector('.feature h3').getAttribute('data-sb-node');`,
     ),
     true,
+  );
+  await run(
+    `document.querySelector('button[aria-label="실행 취소"]').click();`,
+  );
+  assert.equal(
+    await run(
+      `const f=document.querySelector('iframe');return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.feature h3')).position;`,
+    ),
+    'static',
   );
 });
 
