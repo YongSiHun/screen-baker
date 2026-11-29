@@ -497,6 +497,20 @@ describe('real browser HTML design editing', () => {
       await b.evaluate(`!!document.querySelector('.inline-text-editor')`),
       false,
     );
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      key: 'a',
+      code: 'KeyA',
+      modifiers: 2,
+      windowsVirtualKeyCode: 65,
+      commands: ['selectAll'],
+    });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'a',
+      code: 'KeyA',
+      modifiers: 2,
+    });
     await b.send('Input.insertText', { text: 'On canvas' });
     const transient = await run(
       `const d=document.querySelector('iframe').contentDocument;const {serialize,exportHtml}=await import('/src/features/design-editor/services/document.ts');const {captureDocument}=await import('/src/features/collaboration/services/document.ts');return {snapshot:serialize(d).includes('contenteditable'),html:exportHtml(d).includes('contenteditable'),shared:JSON.stringify(captureDocument(d)).includes('contenteditable')};`,
@@ -572,11 +586,16 @@ describe('real browser HTML design editing', () => {
     const points = await run(
       `const f=document.querySelector('iframe'),v=f.getBoundingClientRect();const point=(selector,edge)=>{const r=f.contentDocument.querySelector(selector).getBoundingClientRect();return {x:v.left+(r.left+(edge?5:r.width*.8))*.65,y:v.top+(r.top+(edge?5:r.height*.8))*.65}};return {start:point('#one',true),end:point('#two span',false)};`,
     );
-    await pointerDrag(points.start, points.end, async () => {
-      await until(
-        `document.querySelector('iframe').contentDocument.querySelector('#row').firstElementChild.id==='two'`,
-      );
-    });
+    await pointerDrag(
+      points.start,
+      points.end,
+      async () => {
+        await until(
+          `document.querySelector('iframe').contentDocument.querySelector('#row').firstElementChild.id==='two'`,
+        );
+      },
+      1,
+    );
     await run(
       `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='실행 취소').click();`,
     );
@@ -612,7 +631,7 @@ async function openInteractionFixture() {
   await wait(100);
 }
 
-async function pointerDrag(start, end, during = async () => {}) {
+async function pointerDrag(start, end, during = async () => {}, modifiers = 0) {
   await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start });
   await b.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -620,11 +639,13 @@ async function pointerDrag(start, end, during = async () => {}) {
     button: 'left',
     buttons: 1,
     clickCount: 1,
+    modifiers,
   });
   await b.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
     ...end,
     buttons: 1,
+    modifiers,
   });
   await during();
   await b.send('Input.dispatchMouseEvent', {
@@ -633,6 +654,7 @@ async function pointerDrag(start, end, during = async () => {}) {
     button: 'left',
     buttons: 0,
     clickCount: 1,
+    modifiers,
   });
   await wait(50);
 }

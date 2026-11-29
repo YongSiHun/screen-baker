@@ -1,0 +1,253 @@
+import { before, after, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'vite';
+import { browser } from './browser-helper.mjs';
+
+let server;
+let b;
+const source = process.env.DESIGN_EDITING_FILE
+  ? await readFile(process.env.DESIGN_EDITING_FILE, 'utf8')
+  : '<style>body{margin:0}.screen{width:370px;padding:12px;display:flex;flex-direction:column;gap:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.feature{padding:12px;background:#eee}.intro h1{font-size:24px}</style><main class="screen"><div class="intro"><h1>어떤 약이 궁금하세요?</h1></div><div class="grid"><article class="feature"><div><h3>정밀 식별</h3><p>모양·색상·식별문자</p></div></article><article class="feature"><h3>통합 검색</h3></article></div></main>';
+const run = (body) => b.evaluate(`(async()=>{${body}})()`);
+
+async function until(expression) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const ready = await b.evaluate(expression);
+
+    if (ready) {
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  throw new Error('Timed out: ' + expression);
+}
+
+before(async () => {
+  server = await createServer({
+    cacheDir: '.verification/editing-vite',
+    server: { host: '127.0.0.1', port: 5194, strictPort: true, watch: null },
+  });
+  await server.listen();
+  b = await browser({ profileName: 'design-editing', port: 9356 });
+  await b.send('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 1000,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await b.send('Page.navigate', { url: 'http://127.0.0.1:5194/design' });
+  await until(`!!document.querySelector('.design-welcome')`);
+});
+
+after(async () => {
+  await b?.close();
+  await server?.close();
+});
+
+async function openFile() {
+  await run(
+    `window.confirm=()=>true;window.previousDocument=document.querySelector('iframe')?.contentDocument;const t=new DataTransfer();t.items.add(new File([${JSON.stringify(source)}],'home_screen.html',{type:'text/html'}));const i=document.querySelector('input[type=file]');i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));`,
+  );
+  await until(
+    `document.querySelector('iframe')?.contentDocument!==window.previousDocument && !!document.querySelector('iframe')?.contentDocument.querySelector('.intro h1')`,
+  );
+  await until(
+    `Number(document.querySelector('.design-layers .panel-title span')?.textContent)>2`,
+  );
+}
+
+async function point(selector) {
+  return run(
+    `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:v.left+(r.left+8)*.65,y:v.top+(r.top+r.height/2)*.65};`,
+  );
+}
+
+async function click(p, clickCount = 1) {
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...p,
+    button: 'left',
+    buttons: 1,
+    clickCount,
+  });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...p,
+    button: 'left',
+    buttons: 0,
+    clickCount,
+  });
+}
+
+async function drag(p) {
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...p,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: p.x + 26,
+    y: p.y + 13,
+    buttons: 1,
+  });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: p.x + 26,
+    y: p.y + 13,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+}
+
+it('moves a grid card without a modifier and undoes the move', async () => {
+  await openFile();
+  // Start on the card padding, rather than its nested text.
+  const p = await run(
+    `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector('.feature').getBoundingClientRect();return {x:v.left+(r.left+8)*.65,y:v.top+(r.top+8)*.65};`,
+  );
+  await drag(p);
+  assert.deepEqual(
+    await run(
+      `const f=document.querySelector('iframe'),s=f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.feature'));return [Math.round(parseFloat(s.left)),Math.round(parseFloat(s.top))];`,
+    ),
+    [40, 20],
+  );
+  await run(
+    `document.querySelector('button[aria-label="실행 취소"]').click();`,
+  );
+  assert.equal(
+    await run(
+      `const f=document.querySelector('iframe');return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.feature')).position;`,
+    ),
+    'static',
+  );
+});
+
+it('drags a selected card from its nested text and allows clicking into that text', async () => {
+  await openFile();
+  await run(
+    `const label=[...document.querySelectorAll('.layer-row > span')].find(e=>e.title.startsWith('article .feature'));if(!label)throw Error('Missing card layer');label.click();`,
+  );
+  const p = await point('.feature h3');
+  await drag(p);
+  assert.deepEqual(
+    await run(
+      `const f=document.querySelector('iframe'),s=f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.feature'));return [Math.round(parseFloat(s.left)),Math.round(parseFloat(s.top))];`,
+    ),
+    [40, 20],
+  );
+  const moved = await point('.feature h3');
+  await click(moved);
+  assert.equal(
+    await run(
+      `const f=document.querySelector('iframe'),store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;return store.getState().selected[0]===f.contentDocument.querySelector('.feature h3').getAttribute('data-sb-node');`,
+    ),
+    true,
+  );
+});
+
+it('edits text at the double-clicked caret without replacing the entire heading', async () => {
+  await openFile();
+  const original = await b.evaluate(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+  );
+  const p = await point('.intro h1');
+  await click(p);
+  await click(p, 2);
+  await until(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').isContentEditable`,
+  );
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.getSelection().isCollapsed`,
+    ),
+    true,
+  );
+  await b.send('Input.insertText', { text: '수정' });
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13,
+  });
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent.length`,
+    ),
+    original.length + 2,
+  );
+  await run(
+    `document.querySelector('button[aria-label="실행 취소"]').click();`,
+  );
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+    ),
+    original,
+  );
+});
+
+it('retains the editing connection and uploaded DOM after Fast Refresh', async () => {
+  await openFile();
+  await run(
+    `window.uploadedDocument=document.querySelector('iframe').contentDocument;const path='/src/features/design-editor/components/DesignPage.tsx';const previous=await import(path),next=await import(path+'?t='+Date.now()),refresh=await import('/@react-refresh');const error=refresh.validateRefreshBoundaryAndEnqueueUpdate(path,previous,next);if(error)throw Error(error);await new Promise(r=>setTimeout(r,150));`,
+  );
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument===window.uploadedDocument`,
+    ),
+    true,
+  );
+  assert.ok(
+    await b.evaluate(
+      `Number(document.querySelector('.design-layers .panel-title span').textContent)>2`,
+    ),
+  );
+  const p = await point('.intro h1');
+  await drag(p);
+  assert.deepEqual(
+    await run(
+      `const f=document.querySelector('iframe'),s=f.contentWindow.getComputedStyle(f.contentDocument.querySelector('.intro h1'));return [Math.round(parseFloat(s.left)),Math.round(parseFloat(s.top))];`,
+    ),
+    [40, 20],
+  );
+  const original = await b.evaluate(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+  );
+  const moved = await point('.intro h1');
+  await click(moved);
+  await click(moved, 2);
+  await until(
+    `document.querySelector('iframe').contentDocument.querySelector('.intro h1').isContentEditable`,
+  );
+  await b.send('Input.insertText', { text: '수정' });
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Enter',
+    code: 'Enter',
+    windowsVirtualKeyCode: 13,
+  });
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent.length`,
+    ),
+    original.length + 2,
+  );
+  await run(
+    `document.querySelector('button[aria-label="실행 취소"]').click();`,
+  );
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
+    ),
+    original,
+  );
+});

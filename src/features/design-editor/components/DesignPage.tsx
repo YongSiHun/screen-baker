@@ -5,7 +5,7 @@ import {
 } from '../../collaboration/components/Collaboration';
 import type { CollaborationSession } from '../../collaboration/services/session';
 import { useCollaboration } from '../../collaboration/stores/useCollaboration';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker } from 'react-router';
 import { useDesign } from '../stores/useDesign';
 import { DesignSession } from '../services/session';
@@ -74,9 +74,8 @@ const ADD_TAGS = [
 /** 단독 편집과 협업 UI의 생명주기를 구성한다. */
 export function DesignPage() {
   const state = useDesign();
-  const session = useMemo(
+  const [session] = useState(
     () => new DesignSession(() => useDesign.getState().refresh()),
-    [],
   );
   const [source, setSource] = useState('');
   const collaboration = useCollaborationSession(session, setSource);
@@ -91,10 +90,6 @@ export function DesignPage() {
   useEffect(() => {
     useDesign.getState().select([]);
     useDesign.getState().update({ preview: false });
-
-    return () => {
-      session.document = null;
-    };
   }, [session]);
   const open = async (file?: File) => {
     const isSessionCollaboration1 = session.collaboration;
@@ -426,6 +421,7 @@ function DesignStatus({
         {right ? '속성 접기' : '속성 펼치기'}
       </button>
       <span>
+        드래그: 요소 이동 · Alt + 드래그: 순서 변경 · 더블클릭: 텍스트 편집 ·
         Space + 드래그: 화면 이동 · Ctrl/Cmd + 휠: 확대 · Shift + 크기 조절:
         비율 유지
       </span>

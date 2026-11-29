@@ -140,7 +140,10 @@ export function DesignCanvas({
 
       event.preventDefault();
       finishText();
-      finishText = editInlineText(element, session);
+      finishText = editInlineText(element, session, {
+        x: event.clientX,
+        y: event.clientY,
+      });
     };
 
     const context = (event: MouseEvent) => {
@@ -222,12 +225,20 @@ export function DesignCanvas({
       const id = nodeId(element);
       const multi = modifier(event);
       const selected = pointerSelection(current.selected, id, multi);
-      current.select(selected);
+      const dragging = dragSelection(
+        document,
+        current.selected,
+        element,
+        multi,
+      );
+      current.select(dragging);
 
       const singleSelection = !multi;
 
       if (singleSelection) {
-        startDrag(event, document, session, selected);
+        startDrag(event, document, session, dragging, () =>
+          current.select(selected),
+        );
       }
     };
 
@@ -584,6 +595,7 @@ function startDrag(
   document: Document,
   session: DesignSession,
   ids: string[],
+  onClick: () => void,
 ) {
   const element = elementById(document, ids[0]);
   const unavailable = !element || element === document.body;
@@ -595,7 +607,7 @@ function startDrag(
   const positioned = ['absolute', 'fixed', 'relative', 'sticky'].includes(
     document.defaultView!.getComputedStyle(element).position,
   );
-  const reorder = !positioned && canReorder(element);
+  const reorder = event.altKey && !positioned && canReorder(element);
   let lastX = event.clientX;
   let lastY = event.clientY;
   let moved = false;
@@ -682,12 +694,35 @@ function startDrag(
 
     if (moved) {
       session.end();
+
+      return;
+    }
+
+    if (released) {
+      onClick();
     }
   };
 
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up, { once: true });
   document.addEventListener('pointercancel', up, { once: true });
+}
+
+function dragSelection(
+  document: Document,
+  selected: string[],
+  element: HTMLElement,
+  multi: boolean,
+) {
+  const selectedContainer = selected.some((id) => {
+    const parent = elementById(document, id);
+
+    return parent !== document.body && parent?.contains(element);
+  });
+
+  return selectedContainer && !multi
+    ? selected
+    : pointerSelection(selected, nodeId(element), multi);
 }
 
 function prepareDrag(

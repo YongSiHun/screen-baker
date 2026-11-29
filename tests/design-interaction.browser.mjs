@@ -100,7 +100,7 @@ async function point(selector) {
   );
 }
 
-async function drag(start, end, during = () => {}) {
+async function drag(start, end, during = () => {}, modifiers = 0) {
   await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start });
   await b.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -108,11 +108,13 @@ async function drag(start, end, during = () => {}) {
     button: 'left',
     buttons: 1,
     clickCount: 1,
+    modifiers,
   });
   await b.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
     ...end,
     buttons: 1,
+    modifiers,
   });
   await during();
   await b.send('Input.dispatchMouseEvent', {
@@ -121,6 +123,7 @@ async function drag(start, end, during = () => {}) {
     button: 'left',
     buttons: 0,
     clickCount: 1,
+    modifiers,
   });
 }
 
@@ -161,10 +164,14 @@ it('retains live reordering for flex siblings', async () => {
   const start = await point('#one');
   const end = await point('#two');
   end.x += 40;
-  await drag(start, end, () =>
-    until(
-      `session.document.querySelector('#row').firstElementChild.id==='two'`,
-    ),
+  await drag(
+    start,
+    end,
+    () =>
+      until(
+        `session.document.querySelector('#row').firstElementChild.id==='two'`,
+      ),
+    1,
   );
   await run('session.undo();');
   assert.equal(
@@ -181,6 +188,20 @@ it('shows the caret and permits mouse placement while typing without panel refre
   );
   await until(`session.document.querySelector('#title').isContentEditable`);
   const count = await b.evaluate('notifications');
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown',
+    key: 'a',
+    code: 'KeyA',
+    modifiers: 2,
+    windowsVirtualKeyCode: 65,
+    commands: ['selectAll'],
+  });
+  await b.send('Input.dispatchKeyEvent', {
+    type: 'keyUp',
+    key: 'a',
+    code: 'KeyA',
+    modifiers: 2,
+  });
   await b.send('Input.insertText', { text: 'Visible caret' });
   const result = await run(
     `const e=session.document.querySelector('#title'),s=session.document.getSelection(),css=session.document.defaultView.getComputedStyle(e);const {serialize,exportHtml}=await import('/src/features/design-editor/services/document.ts');return {focused:session.document.activeElement===e,collapsed:s.isCollapsed,offset:s.anchorOffset,caret:css.caretColor,cursor:css.cursor,select:css.userSelect,clean:!serialize(session.document).includes('contenteditable')&&!exportHtml(session.document).includes('caret-color: #2563eb')};`,

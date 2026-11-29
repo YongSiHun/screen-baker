@@ -18,7 +18,7 @@
     "format": "prettier --ignore-path .gitignore --ignore-path .prettierignore --write .",
     "format:check": "prettier --ignore-path .gitignore --ignore-path .prettierignore --check .",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:browser": "node --test tests/design.browser.mjs tests/design-interaction.browser.mjs"
+    "test:browser": "node --test tests/design.browser.mjs tests/design-interaction.browser.mjs tests/design-editing.browser.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

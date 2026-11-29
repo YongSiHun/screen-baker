@@ -1,7 +1,11 @@
 import type { DesignSession } from './session';
 
 /** Edit the rendered text, excluding temporary editor attributes from history. */
-export function editInlineText(element: HTMLElement, session: DesignSession) {
+export function editInlineText(
+  element: HTMLElement,
+  session: DesignSession,
+  point?: { x: number; y: number },
+) {
   const unsupported =
     !session.canEdit() ||
     ['body', 'img', 'input', 'svg', 'path', 'hr', 'br'].includes(
@@ -99,10 +103,27 @@ export function editInlineText(element: HTMLElement, session: DesignSession) {
   view.focus();
   element.focus({ preventScroll: true });
   const selection = element.ownerDocument.getSelection();
-  const range = element.ownerDocument.createRange();
-  range.selectNodeContents(element);
+  const range = caretRange(element, point);
   selection?.removeAllRanges();
   selection?.addRange(range);
 
   return finish;
+}
+
+function caretRange(element: HTMLElement, point?: { x: number; y: number }) {
+  const document = element.ownerDocument;
+  const clicked = point && document.caretRangeFromPoint?.(point.x, point.y);
+  const inside = clicked && element.contains(clicked.startContainer);
+
+  if (inside) {
+    clicked.collapse(true);
+
+    return clicked;
+  }
+
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(false);
+
+  return range;
 }
