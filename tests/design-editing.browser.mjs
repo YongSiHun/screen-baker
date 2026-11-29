@@ -82,7 +82,7 @@ async function click(p, clickCount = 1) {
   });
 }
 
-async function drag(p) {
+async function drag(p, during = async () => {}) {
   await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...p });
   await b.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
@@ -97,6 +97,7 @@ async function drag(p) {
     y: p.y + 13,
     buttons: 1,
   });
+  await during();
   await b.send('Input.dispatchMouseEvent', {
     type: 'mouseReleased',
     x: p.x + 26,
@@ -199,6 +200,75 @@ it('edits text at the first click without replacing the entire heading', async (
     ),
     original,
   );
+});
+
+it('moves a child under the cursor after clicking it to edit text', async () => {
+  await openFile();
+  await click(await point('.feature h3'));
+  await until(
+    `document.querySelector('iframe').contentDocument.querySelector('.feature h3').isContentEditable`,
+  );
+  await b.send('Input.insertText', { text: 'X' });
+  const before = await run(
+    `const d=document.querySelector('iframe').contentDocument;window.dragBefore=Object.fromEntries(['.feature','.feature h3','.feature p'].map(s=>{const r=d.querySelector(s).getBoundingClientRect();return [s,{x:r.x,y:r.y}]}));return d.querySelector('.feature h3').textContent;`,
+  );
+  await drag(await point('.feature h3'), async () => {
+    await until(
+      `parseFloat(document.querySelector('iframe').contentWindow.getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('.feature h3')).left)>35`,
+    );
+    assert.deepEqual(
+      await run(
+        `const d=document.querySelector('iframe').contentDocument;return ['.feature','.feature h3','.feature p'].map(s=>{const r=d.querySelector(s).getBoundingClientRect(),b=window.dragBefore[s];return [Math.round(r.x-b.x),Math.round(r.y-b.y)]});`,
+      ),
+      [
+        [0, 0],
+        [40, 20],
+        [0, 0],
+      ],
+    );
+  });
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.feature h3').isContentEditable`,
+    ),
+    false,
+  );
+  await run(
+    `document.querySelector('button[aria-label="실행 취소"]').click();`,
+  );
+  assert.equal(
+    await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('.feature h3').textContent`,
+    ),
+    before,
+  );
+});
+
+it('moves a parent and all of its children together under the cursor', async () => {
+  await openFile();
+  await click(await point('.feature h3'));
+  await run(
+    `const d=document.querySelector('iframe').contentDocument;window.dragBefore=Object.fromEntries(['.feature','.feature h3','.feature p','.feature + .feature'].map(s=>{const r=d.querySelector(s).getBoundingClientRect();return [s,{x:r.x,y:r.y}]}));`,
+  );
+  const p = await run(
+    `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector('.feature').getBoundingClientRect();return {x:v.left+(r.left+8)*.65,y:v.top+(r.top+8)*.65};`,
+  );
+  await drag(p, async () => {
+    await until(
+      `parseFloat(document.querySelector('iframe').contentWindow.getComputedStyle(document.querySelector('iframe').contentDocument.querySelector('.feature')).left)>35`,
+    );
+    assert.deepEqual(
+      await run(
+        `const d=document.querySelector('iframe').contentDocument;return ['.feature','.feature h3','.feature p','.feature + .feature'].map(s=>{const r=d.querySelector(s).getBoundingClientRect(),b=window.dragBefore[s];return [Math.round(r.x-b.x),Math.round(r.y-b.y)]});`,
+      ),
+      [
+        [40, 20],
+        [40, 20],
+        [40, 20],
+        [0, 0],
+      ],
+    );
+  });
 });
 
 it('retains the editing connection and uploaded DOM after Fast Refresh', async () => {

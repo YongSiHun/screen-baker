@@ -159,6 +159,12 @@ export function DesignCanvas({
     };
 
     const editTextOnClick = (element: HTMLElement, event: PointerEvent) => {
+      const alreadyEditing = Boolean(element.closest('[data-sb-text-edit]'));
+
+      if (alreadyEditing) {
+        return;
+      }
+
       const hasText = Boolean(directText(element).trim());
 
       if (hasText) {
@@ -224,8 +230,7 @@ export function DesignCanvas({
         return;
       }
 
-      finishText();
-      event.preventDefault();
+      preparePointer(event, finishText);
       setMenu(null);
       const element = targetElement(event);
 
@@ -243,8 +248,16 @@ export function DesignCanvas({
       const singleSelection = !multi;
 
       if (singleSelection) {
-        startDrag(event, document, session, selected, (next) =>
-          editTextOnClick(element, next),
+        startDrag(
+          event,
+          document,
+          session,
+          selected,
+          (next) => editTextOnClick(element, next),
+          () => {
+            finishText();
+            document.getSelection()?.removeAllRanges();
+          },
         );
       }
     };
@@ -561,8 +574,21 @@ function editablePointer(event: PointerEvent) {
   return (
     !useDesign.getState().preview &&
     event.button === 0 &&
-    !typingTarget(event.target)
+    (!typingTarget(event.target) || Boolean(textEditor(event.target)))
   );
+}
+
+function textEditor(target: EventTarget | null) {
+  return (target as Element | null)?.closest('[data-sb-text-edit]');
+}
+
+function preparePointer(event: PointerEvent, finishText: () => void) {
+  const selecting = !textEditor(event.target);
+
+  if (selecting) {
+    finishText();
+    event.preventDefault();
+  }
 }
 
 function startPan(
@@ -603,6 +629,7 @@ function startDrag(
   session: DesignSession,
   ids: string[],
   onClick: (event: PointerEvent) => void,
+  onStart: () => void,
 ) {
   const element = elementById(document, ids[0]);
   const unavailable = !element || element === document.body;
@@ -630,6 +657,7 @@ function startDrag(
   let pending: PointerEvent | null = null;
   const applyMove = (next: PointerEvent) => {
     const small =
+      !moved &&
       Math.abs(next.clientX - startX) + Math.abs(next.clientY - startY) <= 4;
 
     if (small) {
@@ -639,8 +667,9 @@ function startDrag(
     const starting = !moved;
 
     if (starting) {
+      onStart();
       session.begin(true);
-      prepareDrag(session, ids, !positioned && !reorder);
+      prepareDrag(session, ids, positioned, reorder);
       moved = true;
     }
 
@@ -718,8 +747,11 @@ function startDrag(
 function prepareDrag(
   session: DesignSession,
   ids: string[],
-  needsPosition: boolean,
+  positioned: boolean,
+  reorder: boolean,
 ) {
+  const needsPosition = !positioned && !reorder;
+
   if (needsPosition) {
     session.edit((document) => {
       applyStyle(document, ids, 'position', 'relative', {
