@@ -1,4 +1,4 @@
-﻿export type GradientStop = { color: string; position: number };
+export type GradientStop = { color: string; position: number };
 export type Gradient = {
   type: 'linear' | 'radial';
   angle: number;

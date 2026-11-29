@@ -46,7 +46,7 @@ export default ts.config(
     },
   },
   {
-    files: ['src/**/{components,screens,hooks,store}/**/*.{ts,tsx}'],
+    files: ['src/**/{components,screens,hooks,store,stores}/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', { patterns: ['**/data/**'] }] },
   },
   {
@@ -60,6 +60,7 @@ export default ts.config(
             '**/screens/**',
             '**/hooks/**',
             '**/store/**',
+            '**/stores/**',
             '**/services/**',
             'react',
             'zustand',
@@ -79,6 +80,7 @@ export default ts.config(
             '**/screens/**',
             '**/hooks/**',
             '**/store/**',
+            '**/stores/**',
             'react',
             'zustand',
           ],

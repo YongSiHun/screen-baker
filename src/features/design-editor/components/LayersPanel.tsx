@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import { layers } from '../services/document';
@@ -19,8 +21,14 @@ function visibleLayers(all: Layer[], collapsed: Set<string>, query: string) {
   });
 }
 
-export function LayersPanel({ session }: { session: DesignSession }) {
-  const { revision, selected, select } = useDesign();
+function LayersPanelView({ session }: { session: DesignSession }) {
+  const { revision, selected, select } = useDesign(
+    useShallow((s) => ({
+      revision: s.revision,
+      selected: s.selected,
+      select: s.select,
+    })),
+  );
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const [top, setTop] = useState(0);
@@ -252,3 +260,5 @@ export function LayersPanel({ session }: { session: DesignSession }) {
 function layerClass(selected: string[], id: string) {
   return 'layer-row ' + (selected.includes(id) ? 'active' : '');
 }
+
+export const LayersPanel = memo(LayersPanelView);

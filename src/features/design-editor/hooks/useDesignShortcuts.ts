@@ -1,4 +1,4 @@
-﻿import { useEffect } from 'react';
+import { useEffect } from 'react';
 import { useDesign } from '../stores/useDesign';
 import { elementById, nodeId } from '../services/document';
 import { movePosition } from '../services/movement';
@@ -19,6 +19,15 @@ function command(event: KeyboardEvent, session: DesignSession) {
   const commands: Record<string, () => void> = {
     z: () => (event.shiftKey ? session.redo() : session.undo()),
     y: () => session.redo(),
+    a: () => state.select(session.selectAll()),
+    g: () => state.select(session.group(state.selected)),
+    x: () => {
+      const cut = session.cut(state.selected);
+
+      if (cut) {
+        state.select([]);
+      }
+    },
     c: () => session.copy(state.selected),
     v: () => state.select(session.paste(state.selected[0])),
     d: () => state.select(session.duplicate(state.selected)),
@@ -74,7 +83,13 @@ function arrows(event: KeyboardEvent, session: DesignSession) {
 }
 
 function ignoreShortcut(event: KeyboardEvent) {
-  return typingTarget(event.target) || useDesign.getState().preview;
+  return (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    typingTarget(event.target) ||
+    useDesign.getState().preview
+  );
 }
 
 function finishHistoryEdit(event: KeyboardEvent, finishEditing: () => void) {

@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDesign } from '../stores/useDesign';
@@ -12,7 +13,9 @@ export function DesignContextMenu({
   close: () => void;
   session: DesignSession;
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({ selected: s.selected, select: s.select })),
+  );
   const menu = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(point);
   useLayoutEffect(() => {

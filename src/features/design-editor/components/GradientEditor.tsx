@@ -1,4 +1,4 @@
-﻿import { gradientCss, parseGradient } from '../services/gradient';
+import { gradientCss, parseGradient } from '../services/gradient';
 import type { Gradient } from '../services/gradient';
 import { ColorField } from './ColorField';
 export function GradientEditor({

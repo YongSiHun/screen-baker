@@ -266,3 +266,74 @@ it('rolls back an oversized interactive transaction before committing it', async
     closed: true,
   });
 });
+
+it('supports select all, group, copy, cut, paste and their undo history', async () => {
+  const result = await run(`
+    const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');
+    const {handleShortcut}=await import('/src/features/design-editor/hooks/useDesignShortcuts.ts');
+    const {nodeId,serialize}=await import('/src/features/design-editor/services/document.ts');
+    const key=(key,extra={})=>{const e=new KeyboardEvent('keydown',{key,ctrlKey:true,cancelable:true,...extra});handleShortcut(e,session);return e.defaultPrevented};
+    const original=serialize(session.document);
+    const all=key('a')&&useDesign.getState().selected.length===session.document.body.children.length;
+    key('g');const group=useDesign.getState().selected[0];
+    const grouped=session.document.body.children.length===1&&session.document.body.firstElementChild.getAttribute('data-sb-name')==='그룹';
+    key('c');const copied=!!session.clipboard;
+    key('x');const cut=session.document.body.children.length===0&&useDesign.getState().selected.length===0;
+    key('v');const pasted=session.document.body.children.length===1&&useDesign.getState().selected[0]!==group;
+    key('z');const undoPaste=session.document.body.children.length===0;
+    key('z');key('z');const restored=serialize(session.document)===original;
+    session.clipboard='';const empty=session.paste().length===0&&serialize(session.document)===original;
+    useDesign.getState().select([nodeId(session.document.body)]);
+    const bodyProtected=key('x')&&session.document.body.isConnected;
+    return {all,grouped,copied,cut,pasted,undoPaste,restored,empty,bodyProtected};
+  `);
+  assert.ok(Object.values(result).every(Boolean), JSON.stringify(result));
+});
+
+it('preserves native text shortcuts, composition, preview and edit locks', async () => {
+  const result = await run(`
+    const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');
+    const {handleShortcut}=await import('/src/features/design-editor/hooks/useDesignShortcuts.ts');
+    const {nodeId,serialize}=await import('/src/features/design-editor/services/document.ts');
+    const d=session.document, before=serialize(d);
+    const input=d.createElement('input');d.body.append(input);
+    let native=true;
+    for(const key of ['a','g','x','c','v']){
+      const e=new KeyboardEvent('keydown',{key,ctrlKey:true,cancelable:true});
+      input.addEventListener('keydown',e=>handleShortcut(e,session),{once:true});input.dispatchEvent(e);
+      native&&=!e.defaultPrevented;
+    }
+    input.remove();
+    const composing=new KeyboardEvent('keydown',{key:'x',ctrlKey:true,isComposing:true,cancelable:true});handleShortcut(composing,session);
+    useDesign.getState().update({preview:true});
+    const preview=new KeyboardEvent('keydown',{key:'a',ctrlKey:true,cancelable:true});handleShortcut(preview,session);
+    useDesign.getState().update({preview:false});
+    useDesign.getState().select([nodeId(d.querySelector('#title'))]);session.canEdit=()=>false;
+    for(const key of ['x','g','v'])handleShortcut(new KeyboardEvent('keydown',{key,ctrlKey:true}),session);
+    session.canEdit=()=>true;
+    return {native,composing:!composing.defaultPrevented,preview:!preview.defaultPrevented,unchanged:serialize(d)===before};
+  `);
+  assert.ok(Object.values(result).every(Boolean), JSON.stringify(result));
+});
+
+it('moves parent-child selections once and ignores repeated selections and messages', async () => {
+  const result = await run(`
+    const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');
+    const {nodeId}=await import('/src/features/design-editor/services/document.ts');
+    const {movePosition}=await import('/src/features/design-editor/services/movement.ts');
+    const d=session.document,parent=d.querySelector('#row'),child=d.querySelector('#one');
+    const ids=[nodeId(parent),nodeId(child)];
+    session.style([ids[0]],'position','relative',useDesign.getState());
+    const r=child.getBoundingClientRect();movePosition(session,ids,20,10,useDesign.getState());
+    const next=child.getBoundingClientRect();
+    useDesign.getState().select(ids);let changes=0;const unsubscribe=useDesign.subscribe(()=>changes++);
+    useDesign.getState().select([...ids]);unsubscribe();
+    let measures=0;const original=parent.getBoundingClientRect.bind(parent);parent.getBoundingClientRect=()=>{measures++;return original()};
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));measures=0;
+    useDesign.getState().update({message:'Only the notification changes'});
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    parent.getBoundingClientRect=original;
+    return {dx:Math.round(next.x-r.x),dy:Math.round(next.y-r.y),changes,measures};
+  `);
+  assert.deepEqual(result, { dx: 20, dy: 10, changes: 0, measures: 0 });
+});

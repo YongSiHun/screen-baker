@@ -1,4 +1,4 @@
-﻿import { applyStyle, elementById, nodeId, selectedElements } from './document';
+import { applyStyle, elementById, nodeId, topElements } from './document';
 import type { EditScope } from './document';
 import type { DesignSession } from './session';
 
@@ -33,7 +33,7 @@ export function movePosition(
   scope: EditScope,
 ) {
   session.edit((document) =>
-    selectedElements(document, ids).forEach((element) => {
+    topElements(document, ids).forEach((element) => {
       const shape = svgChild(element);
 
       if (shape) {
@@ -53,8 +53,16 @@ export function movePosition(
         return;
       }
 
-      const left = parseFloat(computed.left) || 0;
-      const top = parseFloat(computed.top) || 0;
+      const left = positionOffset(
+        computed.left,
+        computed.right,
+        computed.position,
+      );
+      const top = positionOffset(
+        computed.top,
+        computed.bottom,
+        computed.position,
+      );
       applyStyle(document, [nodeId(element)], 'left', `${left + dx}px`, {
         ...scope,
         scope: 'element',
@@ -211,7 +219,7 @@ function placeFlow(
   y: number,
 ) {
   const after = insertionAfter(parent, target, x, y);
-  const elements = selectedElements(parent.ownerDocument, ids).filter(
+  const elements = topElements(parent.ownerDocument, ids).filter(
     (item) => item.parentElement === parent,
   );
   const alreadyPlaced = after
@@ -233,7 +241,12 @@ function placeFlow(
   });
 }
 
-export function localDelta(element: Element, dx: number, dy: number) {
+export function localDelta(
+  element: Element,
+  dx: number,
+  dy: number,
+  includeSelf = true,
+) {
   const shape = svgChild(element);
 
   if (shape) {
@@ -247,7 +260,7 @@ export function localDelta(element: Element, dx: number, dy: number) {
   }
 
   let matrix = new DOMMatrix();
-  let current: Element | null = element;
+  let current: Element | null = includeSelf ? element : element.parentElement;
 
   while (current) {
     const transform =
@@ -267,4 +280,11 @@ export function localDelta(element: Element, dx: number, dy: number) {
     x: dx * inverse.a + dy * inverse.c,
     y: dx * inverse.b + dy * inverse.d,
   };
+}
+
+function positionOffset(leading: string, trailing: string, position: string) {
+  const offset = parseFloat(leading);
+  const relative = position === 'relative' && !Number.isFinite(offset);
+
+  return relative ? -(parseFloat(trailing) || 0) : offset || 0;
 }

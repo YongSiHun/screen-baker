@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../stores/useDesign';
 import type { DesignSession } from '../services/session';
 import {
@@ -17,7 +18,17 @@ export function QuickDesign({
   appearance: Record<string, string> | null;
   setAppearance: (value: Record<string, string>) => void;
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      update: s.update,
+      selected: s.selected,
+      revision: s.revision,
+      scope: s.scope,
+      className: s.className,
+      responsive: s.responsive,
+      width: s.width,
+    })),
+  );
   const element = elements[0];
   const container = elements.every(
     (item) =>

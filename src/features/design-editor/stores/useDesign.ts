@@ -1,21 +1,5 @@
-﻿import { create } from 'zustand';
-type DesignState = {
-  revision: number;
-  selected: string[];
-  zoom: number;
-  width: number;
-  height: number;
-  preview: boolean;
-  scope: 'element' | 'class';
-  className: string;
-  responsive: boolean;
-  message: string;
-  refresh: () => void;
-  select: (ids: string[]) => void;
-  update: (
-    patch: Partial<Omit<DesignState, 'refresh' | 'select' | 'update'>>,
-  ) => void;
-};
+import { create } from 'zustand';
+import type { DesignState } from '../types/state';
 export const useDesign = create<DesignState>((set) => ({
   revision: 0,
   selected: [],
@@ -28,6 +12,15 @@ export const useDesign = create<DesignState>((set) => ({
   responsive: false,
   message: '',
   refresh: () => set((state) => ({ revision: state.revision + 1 })),
-  select: (selected) => set({ selected, scope: 'element', className: '' }),
+  select: (selected) =>
+    set((state) => {
+      const unchanged =
+        state.scope === 'element' &&
+        state.className === '' &&
+        state.selected.length === selected.length &&
+        state.selected.every((id, index) => id === selected[index]);
+
+      return unchanged ? state : { selected, scope: 'element', className: '' };
+    }),
   update: (patch) => set(patch),
 }));

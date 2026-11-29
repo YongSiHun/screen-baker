@@ -1,3 +1,6 @@
+import { memo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { OPTIONS, PROPERTY_GROUPS } from '../constants/properties';
 import { useEffect, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import {
@@ -12,8 +15,6 @@ import {
   authoredStyle,
   documentColors,
   documentVariables,
-  OPTIONS,
-  PROPERTY_GROUPS,
 } from '../services/properties';
 import { readImage } from '../services/export';
 import type { DesignSession } from '../services/session';
@@ -30,7 +31,17 @@ function StyleField({
   elements: HTMLElement[];
   session: DesignSession;
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      selected: s.selected,
+      update: s.update,
+      revision: s.revision,
+      scope: s.scope,
+      className: s.className,
+      responsive: s.responsive,
+      width: s.width,
+    })),
+  );
   const values = elements.map((element) => authoredStyle(element, property));
   const common = values.every((value) => value === values[0]);
   const original = common ? values[0] : '';
@@ -90,8 +101,10 @@ function StyleField({
   );
 }
 
-export function Inspector({ session }: { session: DesignSession }) {
-  const state = useDesign();
+function InspectorView({ session }: { session: DesignSession }) {
+  const state = useDesign(
+    useShallow((s) => ({ selected: s.selected, revision: s.revision })),
+  );
   const [appearance, setAppearance] = useState<Record<string, string> | null>(
     null,
   );
@@ -268,7 +281,15 @@ function ScopeEditor({
   classes: string[];
   session: DesignSession;
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      scope: s.scope,
+      className: s.className,
+      update: s.update,
+      responsive: s.responsive,
+      width: s.width,
+    })),
+  );
 
   return (
     <div className="inspector-scope">
@@ -325,7 +346,16 @@ function ComponentProperties({
   element: HTMLElement;
   elements: HTMLElement[];
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      update: s.update,
+      selected: s.selected,
+      scope: s.scope,
+      className: s.className,
+      responsive: s.responsive,
+      width: s.width,
+    })),
+  );
   const document = session.document!;
   const replaceImage = async (file?: File) => {
     const missingImage = !file || !document;
@@ -495,7 +525,14 @@ function PropertySection({
   elements: HTMLElement[];
   session: DesignSession;
 }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      selected: s.selected,
+      scope: s.scope,
+      className: s.className,
+      responsive: s.responsive,
+    })),
+  );
   const [open, setOpen] = useState(group.title === '크기');
 
   return (
@@ -522,3 +559,5 @@ function PropertySection({
     </details>
   );
 }
+
+export const Inspector = memo(InspectorView);

@@ -1,9 +1,17 @@
-﻿import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import type { DesignSession } from '../services/session';
 import { downloadFile, rasterize } from '../services/export';
 export function ExportMenu({ session }: { session: DesignSession }) {
-  const state = useDesign();
+  const state = useDesign(
+    useShallow((s) => ({
+      width: s.width,
+      height: s.height,
+      update: s.update,
+      revision: s.revision,
+    })),
+  );
   const [format, setFormat] = useState<'png' | 'jpeg'>('png');
   const [full, setFull] = useState(false);
   const [scale, setScale] = useState(1);

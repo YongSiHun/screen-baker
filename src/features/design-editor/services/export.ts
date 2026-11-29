@@ -1,13 +1,8 @@
-﻿import { exportHtml } from './document';
-export function downloadFile(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
+import { exportHtml } from './document';
+import { readImageData } from '../data/readImage';
+import type { ImageOptions } from '../types/export';
+export type { ImageOptions } from '../types/export';
+export { downloadFile } from '../data/browserFiles';
 export function readImage(file: File): Promise<string> {
   const valid =
     file.size <= 4 * 1024 * 1024 &&
@@ -23,12 +18,7 @@ export function readImage(file: File): Promise<string> {
     );
   }
 
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('이미지를 읽지 못했습니다.'));
-    reader.readAsDataURL(file);
-  }).then(validateImage);
+  return readImageData(file).then(validateImage);
 }
 
 function validateImage(source: string): Promise<string> {
@@ -56,15 +46,6 @@ function validateImage(source: string): Promise<string> {
   });
 }
 
-export type ImageOptions = {
-  format: 'png' | 'jpeg';
-  full: boolean;
-  scale: number;
-  transparent: boolean;
-  quality: number;
-  width: number;
-  height: number;
-};
 export async function rasterize(document: Document, options: ImageOptions) {
   await document.fonts.ready;
   const width = options.width;

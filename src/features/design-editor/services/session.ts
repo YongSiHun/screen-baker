@@ -301,7 +301,50 @@ export class DesignSession {
       .map((element) => element.outerHTML)
       .join('');
   }
+  cut(ids: string[]) {
+    const blocked = !this.document || !this.canEdit();
+
+    if (blocked) {
+      return false;
+    }
+
+    this.copy(ids);
+    this.remove(ids);
+
+    return true;
+  }
+  selectAll() {
+    return this.document
+      ? [...this.document.body.children].map(nodeId).filter(Boolean)
+      : [];
+  }
+  group(ids: string[]) {
+    let result: string[] = [];
+    this.edit((document) => {
+      const elements = topElements(document, ids);
+      const parent = elements[0]?.parentElement;
+      const valid =
+        parent && elements.every((element) => element.parentElement === parent);
+
+      if (valid) {
+        const group = document.createElement('div');
+        group.setAttribute('data-sb-name', '그룹');
+        elements[0].before(group);
+        group.append(...elements);
+        identify(document);
+        result = [nodeId(group)];
+      }
+    });
+
+    return result.length ? result : ids;
+  }
   paste(parentId?: string) {
+    const empty = !this.clipboard;
+
+    if (empty) {
+      return [];
+    }
+
     let ids: string[] = [];
     this.edit((document) => {
       const parsed = new DOMParser().parseFromString(
@@ -315,7 +358,7 @@ export class DesignSession {
       const parent = this.container(document, parentId);
       nodes.forEach((node) => parent.append(node));
       renewIdentifiers(document, nodes);
-      ids = [...parent.children].slice(-nodes.length).map(nodeId);
+      ids = nodes.map(nodeId);
     });
 
     return ids;

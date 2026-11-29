@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useEffect, useRef, useState } from 'react';
 import type { DesignSession } from '../../design-editor/services/session';
 import { useDesign } from '../../design-editor/stores/useDesign';
@@ -16,7 +17,9 @@ type ControlsProps = {
 };
 /** 공유 버튼과 연결 상태를 표시한다. */
 export function CollaborationControls({ controller, session }: ControlsProps) {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ status: s.status, participants: s.participants })),
+  );
   const [expanded, setExpanded] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const frameDocument = session.document;
@@ -97,7 +100,7 @@ function shareLabel(shared: boolean, count: number) {
 
 /** 현재 연결 상태를 안내한다. */
 function ConnectionLabel() {
-  const state = useCollaboration();
+  const state = useCollaboration(useShallow((s) => ({ status: s.status })));
 
   return (
     <span className="collaboration-connection" role="status">
@@ -109,7 +112,9 @@ function ConnectionLabel() {
 
 /** 미확정 변경의 저장 상태를 표시한다. */
 function SavedLabel() {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ status: s.status, pending: s.pending })),
+  );
   const connected = state.status === 'connected';
 
   const notConnected = !connected;
@@ -127,7 +132,9 @@ function SharePanel({
   session,
   onClose,
 }: ControlsProps & { onClose: () => void }) {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ status: s.status, room: s.room })),
+  );
   const shared = state.status !== 'idle';
 
   return (
@@ -199,7 +206,9 @@ function Invitation({
 }: {
   controller: CollaborationSession | null;
 }) {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ participants: s.participants })),
+  );
   const [message, setMessage] = useState('');
   /** 전체 세션 URL을 복사하고 결과를 안내한다. */
   const copy = async () => {
@@ -249,7 +258,9 @@ function LeaveButton({
 }: {
   controller: CollaborationSession | null;
 }) {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ pending: s.pending, status: s.status })),
+  );
   const disabled = state.pending && state.status === 'connected';
 
   return (
@@ -340,7 +351,9 @@ export function CollaborationNotice({
 }: {
   controller: CollaborationSession | null;
 }) {
-  const state = useCollaboration();
+  const state = useCollaboration(
+    useShallow((s) => ({ status: s.status, error: s.error })),
+  );
   const warning = !['idle', 'connected'].includes(state.status);
   const noWarning = !warning && !state.error;
 
@@ -371,8 +384,10 @@ export function CollaborationOverlay({
   session: DesignSession;
   controller: CollaborationSession | null;
 }) {
-  const { participants } = useCollaboration();
-  const design = useDesign();
+  const { participants } = useCollaboration(
+    useShallow((s) => ({ participants: s.participants })),
+  );
+  const design = useDesign(useShallow((s) => ({ revision: s.revision })));
   // revision and presence both cause geometry to be measured in the iframe viewport.
   void design.revision;
   const document = session.document;

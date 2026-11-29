@@ -1,5 +1,16 @@
+import { memo } from 'react';
+import { CanvasOverlays } from './CanvasOverlays';
+import type { Box, CanvasProps } from '../types/canvas';
+import {
+  editablePointer,
+  preparePointer,
+  pointerSelection,
+  startDrag,
+  startPan,
+  modifier,
+} from '../hooks/canvasPointer';
+import { useShallow } from 'zustand/react/shallow';
 import { CollaborationOverlay } from '../../collaboration/components/Collaboration';
-import type { CollaborationSession } from '../../collaboration/services/session';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDesign } from '../stores/useDesign';
 import {
@@ -9,17 +20,10 @@ import {
   selectedElements,
   directText,
 } from '../services/document';
-import {
-  dropFlow,
-  movePosition,
-  localDelta,
-  svgChild,
-} from '../services/movement';
+import { localDelta } from '../services/movement';
 import { DesignContextMenu } from './DesignContextMenu';
 import { handleShortcut, typingTarget } from '../hooks/useDesignShortcuts';
 import { editInlineText } from '../services/inlineText';
-import type { DesignSession } from '../services/session';
-type Box = { id: string; x: number; y: number; width: number; height: number };
 function box(element: Element): Box {
   const rect = element.getBoundingClientRect();
 
@@ -40,16 +44,19 @@ function targetElement(event: Event) {
 }
 
 /** 격리된 편집 화면과 협업 오버레이를 연결한다. */
-export function DesignCanvas({
-  session,
-  source,
-  collaboration,
-}: {
-  session: DesignSession;
-  source: string;
-  collaboration: CollaborationSession | null;
-}) {
-  const state = useDesign();
+function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
+  const state = useDesign(
+    useShallow((s) => ({
+      revision: s.revision,
+      selected: s.selected,
+      width: s.width,
+      height: s.height,
+      update: s.update,
+      zoom: s.zoom,
+      select: s.select,
+      preview: s.preview,
+    })),
+  );
   const stage = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const [document, setDocument] = useState<Document | null>(null);
@@ -294,7 +301,17 @@ export function DesignCanvas({
     );
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
-    const unsubscribe = useDesign.subscribe(schedule);
+    const unsubscribe = useDesign.subscribe((next, previous) => {
+      const geometryChanged =
+        next.revision !== previous.revision ||
+        next.selected !== previous.selected ||
+        next.width !== previous.width ||
+        next.height !== previous.height;
+
+      if (geometryChanged) {
+        schedule();
+      }
+    });
     document.fonts.ready.then(schedule);
 
     return () => {
@@ -468,288 +485,4 @@ export function DesignCanvas({
   );
 }
 
-type OverlayProps = {
-  boxes: Box[];
-  hover: Box | null;
-  resizeStart: (event: React.PointerEvent, id: string, corner: string) => void;
-  session: DesignSession;
-};
-function CanvasOverlays({ boxes, hover, resizeStart, session }: OverlayProps) {
-  const state = useDesign();
-
-  const previewing = state.preview;
-
-  if (previewing) {
-    return null;
-  }
-
-  return (
-    <div
-      className="canvas-overlays"
-      style={{ width: state.width, height: state.height }}
-    >
-      {hover && !state.selected.includes(hover.id) && (
-        <div
-          className="hover-box"
-          style={{
-            left: hover.x,
-            top: hover.y,
-            width: hover.width,
-            height: hover.height,
-          }}
-        />
-      )}
-      {boxes.map((rect) => (
-        <div
-          className="selection-box"
-          key={rect.id}
-          style={{
-            left: rect.x,
-            top: rect.y,
-            width: rect.width,
-            height: rect.height,
-          }}
-        >
-          <span>
-            {Math.round(rect.width)} × {Math.round(rect.height)}
-          </span>
-          {['nw', 'ne', 'sw', 'se'].map((corner) => (
-            <button
-              key={corner}
-              aria-label={`${corner} 크기 조절`}
-              disabled={!session.canEdit()}
-              className={'resize-handle ' + corner}
-              onPointerDown={(event) => resizeStart(event, rect.id, corner)}
-            />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function pointerSelection(selected: string[], id: string, multi: boolean) {
-  const singleSelection = !multi;
-
-  if (singleSelection) {
-    return selected.includes(id) ? selected : [id];
-  }
-
-  return selected.includes(id)
-    ? selected.filter((item) => item !== id)
-    : [...selected, id];
-}
-
-function editablePointer(event: PointerEvent) {
-  return !useDesign.getState().preview && event.button === 0;
-}
-
-function textEditor(target: EventTarget | null) {
-  return (target as Element | null)?.closest('[data-sb-text-edit]');
-}
-
-function preparePointer(event: PointerEvent, finishText: () => void) {
-  const selecting = !textEditor(event.target);
-
-  if (selecting) {
-    finishText();
-    event.preventDefault();
-  }
-}
-
-function startPan(
-  event: PointerEvent,
-  document: Document,
-  stage: HTMLDivElement | null,
-) {
-  const missing = !stage;
-
-  if (missing) {
-    return;
-  }
-
-  event.preventDefault();
-  const x = event.screenX;
-  const y = event.screenY;
-  const left = stage.scrollLeft;
-  const top = stage.scrollTop;
-  const move = (next: PointerEvent) => {
-    stage.scrollLeft = left - next.screenX + x;
-    stage.scrollTop = top - next.screenY + y;
-  };
-
-  const up = () => {
-    document.removeEventListener('pointermove', move);
-    document.removeEventListener('pointerup', up);
-    document.removeEventListener('pointercancel', up);
-  };
-
-  document.addEventListener('pointermove', move);
-  document.addEventListener('pointerup', up, { once: true });
-  document.addEventListener('pointercancel', up, { once: true });
-}
-
-function startDrag(
-  event: PointerEvent,
-  document: Document,
-  session: DesignSession,
-  ids: string[],
-  onClick: (event: PointerEvent) => void,
-  onStart: () => void,
-) {
-  const element = elementById(document, ids[0]);
-  const unavailable = !element || element === document.body;
-
-  if (unavailable) {
-    return;
-  }
-
-  const positioned = freelyPositioned(element);
-  const reorder = event.altKey && !positioned && canReorder(element);
-  let lastX = event.clientX;
-  let lastY = event.clientY;
-  let moved = false;
-  const trusted = event.isTrusted;
-
-  if (trusted) {
-    element.setPointerCapture(event.pointerId);
-  }
-
-  const startX = lastX;
-  const startY = lastY;
-  let frame = 0;
-  let pending: PointerEvent | null = null;
-  const applyMove = (next: PointerEvent) => {
-    const small =
-      !moved &&
-      Math.abs(next.clientX - startX) + Math.abs(next.clientY - startY) <= 4;
-
-    if (small) {
-      return;
-    }
-
-    const starting = !moved;
-
-    if (starting) {
-      onStart();
-      session.begin(true);
-      prepareDrag(session, ids, positioned, reorder);
-      moved = true;
-    }
-
-    const moveFreely = !reorder;
-
-    if (moveFreely) {
-      const delta = localDelta(
-        element,
-        next.clientX - lastX,
-        next.clientY - lastY,
-      );
-      movePosition(session, ids, delta.x, delta.y, useDesign.getState());
-    }
-
-    const inFlow = reorder;
-
-    if (inFlow) {
-      dropFlow(
-        session,
-        ids,
-        document.elementFromPoint(next.clientX, next.clientY),
-        next.clientX,
-        next.clientY,
-        useDesign.getState(),
-      );
-    }
-
-    lastX = next.clientX;
-    lastY = next.clientY;
-  };
-
-  const move = (next: PointerEvent) => {
-    pending = next;
-
-    const unscheduled = !frame;
-
-    if (unscheduled) {
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        applyMove(pending!);
-      });
-    }
-  };
-
-  const up = (next: PointerEvent) => {
-    cancelAnimationFrame(frame);
-    const released = next.type === 'pointerup';
-
-    const flush = released && pending !== null;
-
-    if (flush) {
-      applyMove(next);
-    }
-
-    document.removeEventListener('pointermove', move);
-    document.removeEventListener('pointerup', up);
-    document.removeEventListener('pointercancel', up);
-
-    if (moved) {
-      session.end();
-
-      return;
-    }
-
-    if (released) {
-      onClick(next);
-    }
-  };
-
-  document.addEventListener('pointermove', move);
-  document.addEventListener('pointerup', up, { once: true });
-  document.addEventListener('pointercancel', up, { once: true });
-}
-
-function prepareDrag(
-  session: DesignSession,
-  ids: string[],
-  positioned: boolean,
-  reorder: boolean,
-) {
-  const needsPosition = !positioned && !reorder;
-
-  if (needsPosition) {
-    session.edit((document) => {
-      applyStyle(document, ids, 'position', 'relative', {
-        ...useDesign.getState(),
-        scope: 'element',
-      });
-    });
-  }
-}
-
-function canReorder(element: HTMLElement) {
-  const parent = element.parentElement;
-  const cannotReorder = !parent || parent.children.length < 2;
-
-  if (cannotReorder) {
-    return false;
-  }
-
-  const display =
-    element.ownerDocument.defaultView!.getComputedStyle(parent).display;
-
-  return /flex|grid/.test(display);
-}
-
-function modifier(event: MouseEvent) {
-  return event.ctrlKey || event.metaKey;
-}
-
-function freelyPositioned(element: Element) {
-  const position =
-    element.ownerDocument.defaultView!.getComputedStyle(element).position;
-
-  return (
-    svgChild(element) ||
-    ['absolute', 'fixed', 'relative', 'sticky'].includes(position)
-  );
-}
+export const DesignCanvas = memo(DesignCanvasView);

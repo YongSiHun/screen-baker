@@ -201,6 +201,33 @@ it('undoes uncommitted canvas text and can redo it with the keyboard', async () 
 const nested =
   '<style>body{margin:0}main{padding:24px}#deep{width:160px;height:40px;background:#ddd}svg{display:block;width:100px;height:100px}input{display:block;width:150px}</style><main><section><div><div><div><div id="deep">Deep child</div><svg viewBox="0 0 50 50"><g transform="translate(5 5)"><rect id="shape" x="5" y="5" width="20" height="20" fill="red"/></g></svg><input id="field" value="Nested input"></div></div></div></section></main>';
 
+it('keeps a deeply nested scaled component visible and follows the pointer', async () => {
+  await openFile(
+    '<style>body{margin:0}main{padding:60px;overflow:hidden;width:120px;height:400px}section{transform:scale(.8);transform-origin:0 0}#leaf{width:320px;height:200px;background:red;transform:scale(.2);transform-origin:0 0}</style><main><section><div><article><div id="leaf"></div></article></div></section></main>',
+    '#leaf',
+  );
+  await run(
+    `const e=document.querySelector('iframe').contentDocument.querySelector('#leaf'),r=e.getBoundingClientRect();window.leafBefore={x:r.x,y:r.y};`,
+  );
+  const p = await run(
+    `const f=document.querySelector('iframe'),r=f.contentDocument.querySelector('#leaf').getBoundingClientRect(),v=f.getBoundingClientRect();return {x:v.x+(r.x+r.width/2)*.65,y:v.y+(r.y+r.height/2)*.65};`,
+  );
+  await drag(p);
+  assert.deepEqual(
+    await run(
+      `const d=document.querySelector('iframe').contentDocument,e=d.querySelector('#leaf'),r=e.getBoundingClientRect();return {dx:Math.round(r.x-leafBefore.x),dy:Math.round(r.y-leafBefore.y),visible:d.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e};`,
+    ),
+    { dx: 40, dy: 20, visible: true },
+  );
+  await historyKey();
+  assert.deepEqual(
+    await run(
+      `const r=document.querySelector('iframe').contentDocument.querySelector('#leaf').getBoundingClientRect();return [Math.round(r.x-leafBefore.x),Math.round(r.y-leafBefore.y)];`,
+    ),
+    [0, 0],
+  );
+});
+
 for (const selector of ['#deep', '#shape', '#field']) {
   it(
     'moves nested child ' +
