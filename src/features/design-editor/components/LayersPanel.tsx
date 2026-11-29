@@ -3,20 +3,20 @@ import { useDesign } from '../stores/useDesign';
 import { layers } from '../services/document';
 import type { Layer } from '../services/document';
 import type { DesignSession } from '../services/session';
-function isCollapsed(layer: Layer, all: Layer[], collapsed: Set<string>) {
-  let parent = layer.parent;
+function visibleLayers(all: Layer[], collapsed: Set<string>, query: string) {
+  const hidden = new Set<string>();
+  const search = query.toLowerCase();
 
-  while (parent) {
-    const parentCollapsed = collapsed.has(parent);
+  return all.filter((layer) => {
+    const blocked = Boolean(layer.parent && hidden.has(layer.parent));
+    const hideChildren = blocked || collapsed.has(layer.id);
 
-    if (parentCollapsed) {
-      return true;
+    if (hideChildren) {
+      hidden.add(layer.id);
     }
 
-    parent = all.find((item) => item.id === parent)?.parent || null;
-  }
-
-  return false;
+    return search ? layer.name.toLowerCase().includes(search) : !blocked;
+  });
 }
 
 export function LayersPanel({ session }: { session: DesignSession }) {
@@ -62,19 +62,13 @@ export function LayersPanel({ session }: { session: DesignSession }) {
     });
     setQuery('');
   }, [selected, all]);
-  const visible = all.filter((layer) =>
-    query
-      ? layer.name.toLowerCase().includes(query.toLowerCase())
-      : !isCollapsed(layer, all, collapsed),
+  const visible = useMemo(
+    () => visibleLayers(all, collapsed, query),
+    [all, collapsed, query],
   );
   const start = Math.max(0, Math.floor(top / 32) - 8);
   const windowed = visible.slice(start, start + 48);
   useLayoutEffect(() => {
-    const visible = all.filter((layer) =>
-      query
-        ? layer.name.toLowerCase().includes(query.toLowerCase())
-        : !isCollapsed(layer, all, collapsed),
-    );
     const index = visible.findIndex((layer) => layer.id === selected.at(-1));
     const list = listRef.current;
 
@@ -95,7 +89,7 @@ export function LayersPanel({ session }: { session: DesignSession }) {
         : list.scrollTop;
     list.scrollTop = nextTop;
     setTop(nextTop);
-  }, [selected, collapsed, query, all]);
+  }, [selected, visible]);
   const toggle = (id: string) =>
     setCollapsed((current) => {
       const next = new Set(current);

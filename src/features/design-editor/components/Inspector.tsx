@@ -341,9 +341,11 @@ function ComponentProperties({
       <label>
         텍스트
         <textarea
-          key={state.selected.join() + directText(element)}
-          defaultValue={directText(element)}
-          onBlur={(event) => session.text(nodeId(element), event.target.value)}
+          key={state.selected.join()}
+          value={directText(element)}
+          onChange={(event) =>
+            session.text(nodeId(element), event.target.value)
+          }
         />
       </label>
       <label>

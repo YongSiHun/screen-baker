@@ -10,9 +10,9 @@ import {
 } from '../services/document';
 import { dropFlow, movePosition, localDelta } from '../services/movement';
 import { handleShortcut, typingTarget } from '../hooks/useDesignShortcuts';
+import { editInlineText } from '../services/inlineText';
 import type { DesignSession } from '../services/session';
 type Box = { id: string; x: number; y: number; width: number; height: number };
-type TextEdit = { id: string; x: number; y: number; value: string };
 function box(element: Element): Box {
   const rect = element.getBoundingClientRect();
 
@@ -48,7 +48,6 @@ export function DesignCanvas({
   const [document, setDocument] = useState<Document | null>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [hover, setHover] = useState<Box | null>(null);
-  const [editing, setEditing] = useState<TextEdit | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [space, setSpace] = useState(false);
   const redraw = useCallback(() => {
@@ -76,6 +75,9 @@ export function DesignCanvas({
 
     let frame = 0;
     let spaceDown = false;
+    let finishText = () => {};
+
+    let hoveredId = '';
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(redraw);
@@ -96,7 +98,14 @@ export function DesignCanvas({
         y: event.clientY + document.defaultView!.scrollY,
       });
       const element = targetElement(event);
-      setHover(element ? box(element) : null);
+      const id = element ? nodeId(element) : '';
+
+      const changed = id !== hoveredId;
+
+      if (changed) {
+        hoveredId = id;
+        setHover(element ? box(element) : null);
+      }
     };
 
     /** 편집 문서를 벗어났을 때 원격 커서를 숨긴다. */
@@ -110,26 +119,26 @@ export function DesignCanvas({
     };
 
     const click = (event: MouseEvent) => {
-      event.preventDefault();
+      const selecting = !typingTarget(event.target);
+
+      if (selecting) {
+        event.preventDefault();
+      }
     };
 
     const double = (event: MouseEvent) => {
-      event.preventDefault();
       const element = targetElement(event);
 
-      const cannotEditText = !element || useDesign.getState().preview;
+      const cannotEditText =
+        !element || useDesign.getState().preview || typingTarget(event.target);
 
       if (cannotEditText) {
         return;
       }
 
-      const rect = element.getBoundingClientRect();
-      setEditing({
-        id: nodeId(element),
-        x: rect.left,
-        y: rect.top,
-        value: session.editableText(nodeId(element)),
-      });
+      event.preventDefault();
+      finishText();
+      finishText = editInlineText(element, session);
     };
 
     const context = (event: MouseEvent) => {
@@ -197,6 +206,7 @@ export function DesignCanvas({
         return;
       }
 
+      finishText();
       event.preventDefault();
       setMenu(null);
       const element = targetElement(event);
@@ -248,6 +258,7 @@ export function DesignCanvas({
       );
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
+      finishText();
       observer.disconnect();
       resize.disconnect();
       unsubscribe();
@@ -394,8 +405,6 @@ export function DesignCanvas({
           <CanvasOverlays
             boxes={boxes}
             hover={hover}
-            editing={editing}
-            setEditing={setEditing}
             menu={menu}
             setMenu={setMenu}
             resizeStart={resizeStart}
@@ -410,8 +419,6 @@ export function DesignCanvas({
 type OverlayProps = {
   boxes: Box[];
   hover: Box | null;
-  editing: TextEdit | null;
-  setEditing: (value: TextEdit | null) => void;
   menu: { x: number; y: number } | null;
   setMenu: (value: { x: number; y: number } | null) => void;
   resizeStart: (event: React.PointerEvent, id: string, corner: string) => void;
@@ -420,8 +427,6 @@ type OverlayProps = {
 function CanvasOverlays({
   boxes,
   hover,
-  editing,
-  setEditing,
   menu,
   setMenu,
   resizeStart,
@@ -476,35 +481,6 @@ function CanvasOverlays({
           ))}
         </div>
       ))}
-      {editing && (
-        <textarea
-          autoFocus
-          aria-label="텍스트 직접 편집"
-          readOnly={!session.canEdit()}
-          className="inline-text-editor"
-          style={{ left: editing.x, top: editing.y }}
-          defaultValue={editing.value}
-          onKeyDown={(event) => {
-            const cancelEditing = event.key === 'Escape';
-
-            if (cancelEditing) {
-              setEditing(null);
-            }
-
-            const submitEditing = event.key === 'Enter' && !event.shiftKey;
-
-            if (submitEditing) {
-              event.preventDefault();
-              session.text(editing.id, event.currentTarget.value);
-              setEditing(null);
-            }
-          }}
-          onBlur={(event) => {
-            session.text(editing.id, event.target.value);
-            setEditing(null);
-          }}
-        />
-      )}
       {menu && (
         <div className="design-context" style={{ left: menu.x, top: menu.y }}>
           <button
@@ -560,7 +536,11 @@ function pointerSelection(selected: string[], id: string, multi: boolean) {
 }
 
 function editablePointer(event: PointerEvent) {
-  return !useDesign.getState().preview && event.button === 0;
+  return (
+    !useDesign.getState().preview &&
+    event.button === 0 &&
+    !typingTarget(event.target)
+  );
 }
 
 function startPan(
@@ -608,7 +588,7 @@ function startDrag(
     return;
   }
 
-  const positioned = ['absolute', 'fixed'].includes(
+  const positioned = ['absolute', 'fixed', 'relative', 'sticky'].includes(
     document.defaultView!.getComputedStyle(element).position,
   );
   let lastX = event.clientX;
@@ -622,8 +602,9 @@ function startDrag(
 
   const startX = lastX;
   const startY = lastY;
-  session.begin();
-  const move = (next: PointerEvent) => {
+  let frame = 0;
+  let pending: PointerEvent | null = null;
+  const applyMove = (next: PointerEvent) => {
     const small =
       Math.abs(next.clientX - startX) + Math.abs(next.clientY - startY) <= 4;
 
@@ -631,14 +612,31 @@ function startDrag(
       return;
     }
 
-    moved = true;
+    const starting = !moved;
+
+    if (starting) {
+      session.begin();
+      moved = true;
+    }
 
     if (positioned) {
-      movePosition(
-        session,
-        ids,
+      const delta = localDelta(
+        element,
         next.clientX - lastX,
         next.clientY - lastY,
+      );
+      movePosition(session, ids, delta.x, delta.y, useDesign.getState());
+    }
+
+    const inFlow = !positioned;
+
+    if (inFlow) {
+      dropFlow(
+        session,
+        ids,
+        document.elementFromPoint(next.clientX, next.clientY),
+        next.clientX,
+        next.clientY,
         useDesign.getState(),
       );
     }
@@ -647,24 +645,35 @@ function startDrag(
     lastY = next.clientY;
   };
 
+  const move = (next: PointerEvent) => {
+    pending = next;
+
+    const unscheduled = !frame;
+
+    if (unscheduled) {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        applyMove(pending!);
+      });
+    }
+  };
+
   const up = (next: PointerEvent) => {
+    cancelAnimationFrame(frame);
+    const released = next.type === 'pointerup';
+
+    const flush = released && pending !== null;
+
+    if (flush) {
+      applyMove(next);
+    }
+
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', up);
     document.removeEventListener('pointercancel', up);
-    session.end();
-    const flow = moved && !positioned;
 
-    if (flow) {
-      dropFlow(
-        session,
-        ids,
-        document
-          .elementFromPoint(next.clientX, next.clientY)
-          ?.closest('[data-sb-node]') || null,
-        next.clientX,
-        next.clientY,
-        useDesign.getState(),
-      );
+    if (moved) {
+      session.end();
     }
   };
 

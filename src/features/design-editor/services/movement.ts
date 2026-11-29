@@ -47,46 +47,66 @@ function gridDrop(
   const rect = parent.getBoundingClientRect();
   const columns = computed.gridTemplateColumns.split(' ').length;
   const rows = Math.max(1, computed.gridTemplateRows.split(' ').length);
-  session.begin();
-  session.style(
-    ids,
-    'grid-column',
-    String(
-      Math.max(
-        1,
-        Math.min(
-          columns,
-          Math.floor((x - rect.left) / (rect.width / columns)) + 1,
-        ),
+  const column = String(
+    Math.max(
+      1,
+      Math.min(
+        columns,
+        Math.floor((x - rect.left) / (rect.width / columns)) + 1,
       ),
     ),
-    scope,
   );
-  session.style(
-    ids,
-    'grid-row',
-    String(
-      Math.max(
-        1,
-        Math.min(rows, Math.floor((y - rect.top) / (rect.height / rows)) + 1),
-      ),
+  const row = String(
+    Math.max(
+      1,
+      Math.min(rows, Math.floor((y - rect.top) / (rect.height / rows)) + 1),
     ),
-    scope,
   );
-  session.end();
+  const individual = { ...scope, scope: 'element' as const };
+  session.edit((document) => {
+    applyStyle(document, ids, 'grid-column', column, individual);
+    applyStyle(document, ids, 'grid-row', row, individual);
+  });
 }
 
-function validDrop(
-  element: HTMLElement | null,
+/** Resolve nested content and empty container space to a sibling drop target. */
+function flowTarget(
+  element: HTMLElement,
   target: Element | null,
-): boolean {
-  return Boolean(
-    element &&
-    target &&
-    element !== target &&
-    !element.contains(target) &&
-    target.parentElement === element.parentElement,
-  );
+  x: number,
+  y: number,
+) {
+  const parent = element.parentElement;
+
+  while (target && target.parentElement !== parent && target !== parent) {
+    target = target.parentElement;
+  }
+
+  const overSibling = target !== parent;
+
+  if (overSibling) {
+    return target;
+  }
+
+  const siblings = [...parent!.children].filter((child) => child !== element);
+  const distance = (child: Element) => {
+    const rect = child.getBoundingClientRect();
+
+    return Math.hypot(
+      Math.max(rect.left - x, 0, x - rect.right),
+      Math.max(rect.top - y, 0, y - rect.bottom),
+    );
+  };
+
+  return siblings.sort((a, b) => distance(a) - distance(b))[0] || null;
+}
+
+function blockedFlowTarget(
+  element: Element,
+  target: Element | null,
+  ids: string[],
+) {
+  return !target || target === element || ids.includes(nodeId(target));
 }
 
 export function dropFlow(
@@ -105,8 +125,7 @@ export function dropFlow(
   }
 
   const element = elementById(document, ids[0]);
-  const valid = validDrop(element, target);
-  const invalidSelection = !valid;
+  const invalidSelection = !element?.parentElement;
 
   if (invalidSelection) {
     return;
@@ -122,21 +141,63 @@ export function dropFlow(
     return;
   }
 
-  const rect = target!.getBoundingClientRect();
+  target = flowTarget(element!, target, x, y);
+  const invalidTarget = blockedFlowTarget(element!, target, ids);
+
+  if (invalidTarget) {
+    return;
+  }
+
+  placeFlow(session, ids, element!.parentElement!, target!, x, y);
+}
+
+function insertionAfter(
+  parent: HTMLElement,
+  target: Element,
+  x: number,
+  y: number,
+) {
+  const computed = parent.ownerDocument.defaultView!.getComputedStyle(parent);
+  const rect = target.getBoundingClientRect();
   const horizontal =
     computed.display.includes('flex') &&
     computed.flexDirection.startsWith('row');
-  const after = horizontal
+  const reversed = computed.flexDirection.endsWith('reverse');
+  const trailing = horizontal
     ? x > rect.left + rect.width / 2
     : y > rect.top + rect.height / 2;
+
+  return reversed ? !trailing : trailing;
+}
+
+function placeFlow(
+  session: DesignSession,
+  ids: string[],
+  parent: HTMLElement,
+  target: Element,
+  x: number,
+  y: number,
+) {
+  const after = insertionAfter(parent, target, x, y);
+  const elements = selectedElements(parent.ownerDocument, ids).filter(
+    (item) => item.parentElement === parent,
+  );
+  const alreadyPlaced = after
+    ? target.nextElementSibling === elements[0]
+    : target.previousElementSibling === elements.at(-1);
+
+  if (alreadyPlaced) {
+    return;
+  }
+
   session.edit(() => {
     if (after) {
-      target!.after(element!);
+      target.after(...elements);
 
       return;
     }
 
-    target!.before(element!);
+    target.before(...elements);
   });
 }
 

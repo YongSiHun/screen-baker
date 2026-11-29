@@ -24,6 +24,7 @@ export class DesignSession {
   collaboration = false;
   hasUnconfirmedChanges = () => false;
   original = '';
+  private dirtyCache: boolean | null = null;
   source = '';
   filename = '';
   past: string[] = [];
@@ -36,12 +37,15 @@ export class DesignSession {
   }
   /** 현재 편집 방식의 미저장 변경 여부를 확인한다. */
   get dirty() {
-    return Boolean(
-      this.document && serialize(this.document!) !== this.original,
+    this.dirtyCache ??= Boolean(
+      this.document && serialize(this.document) !== this.original,
     );
+
+    return this.dirtyCache;
   }
   open(source: string, filename: string) {
     const result = parseHtml(source);
+    this.dirtyCache = null;
     this.source = result.html;
     this.original = result.html;
     this.filename = filename;
@@ -55,13 +59,15 @@ export class DesignSession {
   }
   attach(document: Document) {
     this.document = document;
+    this.dirtyCache = null;
     this.notify();
   }
   begin() {
-    this.checkpoint = this.document ? serialize(this.document!) : null;
+    this.checkpoint ??= this.document ? serialize(this.document) : null;
   }
   /** 편집 트랜잭션을 마치고 마지막 변경을 전송한다. */
   end() {
+    this.dirtyCache = null;
     this.onChange(true);
     const before = this.checkpoint;
     this.checkpoint = null;
@@ -86,13 +92,14 @@ export class DesignSession {
 
     while (
       this.past.length > 60 ||
-      this.past.join('').length > 24 * 1024 * 1024
+      this.past.reduce((size, entry) => size + entry.length, 0) >
+        24 * 1024 * 1024
     ) {
       this.past.shift();
     }
   }
   /** 허용된 로컬 편집을 검증하고 변경을 알린다. */
-  edit(action: (document: Document) => void) {
+  edit(action: (document: Document) => void, snapshot?: string) {
     const isThisCanEdit1 = !this.canEdit();
 
     if (isThisCanEdit1) {
@@ -107,11 +114,12 @@ export class DesignSession {
       return;
     }
 
-    const before = serialize(document);
+    const before = snapshot ?? serialize(document);
+    this.dirtyCache = null;
 
     try {
       action(document);
-      this.validate();
+      this.dirtyCache = this.validate() !== this.original;
     } catch (error) {
       this.restore(before);
       throw error;
@@ -127,14 +135,17 @@ export class DesignSession {
     this.onChange(!this.checkpoint);
   }
   validate() {
+    const html = this.document ? serialize(this.document) : '';
     const tooLarge =
       this.document &&
       (this.document.querySelectorAll('*').length > 10000 ||
-        new Blob([serialize(this.document!)]).size > MAX_BYTES);
+        new Blob([html]).size > MAX_BYTES);
 
     if (tooLarge) {
       throw new Error('문서 또는 요소 수 제한을 초과합니다.');
     }
+
+    return html;
   }
   restore(html: string) {
     const parsed = new DOMParser().parseFromString(html, 'text/html');
@@ -146,6 +157,7 @@ export class DesignSession {
       return;
     }
 
+    this.dirtyCache = null;
     document.head.replaceChildren(
       ...[...parsed.head.childNodes].map((node) =>
         document.importNode(node, true),

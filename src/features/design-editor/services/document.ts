@@ -24,8 +24,21 @@ export const selectedElements = (document: Document, ids: string[]) =>
   ids
     .map((id) => elementById(document, id))
     .filter((element): element is HTMLElement => Boolean(element));
-export const serialize = (document: Document) =>
-  '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+export function serialize(document: Document) {
+  const editing = document.querySelector('[data-sb-text-edit]');
+  const root = editing
+    ? (document.documentElement.cloneNode(true) as HTMLElement)
+    : document.documentElement;
+  root.querySelectorAll('[data-sb-text-edit]').forEach(cleanTextEditor);
+
+  return '<!DOCTYPE html>\n' + root.outerHTML;
+}
+
+function cleanTextEditor(element: Element) {
+  element.removeAttribute('contenteditable');
+  element.removeAttribute('data-sb-text-edit');
+}
+
 export function layerName(element: Element) {
   return (
     element.getAttribute('data-sb-name') ||
@@ -299,6 +312,12 @@ export function exportHtml(document: Document) {
 }
 
 function cleanExportNode(element: Element, edits: HTMLStyleElement | null) {
+  const editing = element.hasAttribute('data-sb-text-edit');
+
+  if (editing) {
+    cleanTextEditor(element);
+  }
+
   const id = nodeId(element);
   const selector = `[${NODE_ATTRIBUTE}="${id}"]`;
   const referenced = Boolean(edits?.textContent?.includes(selector));

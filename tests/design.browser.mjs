@@ -458,4 +458,193 @@ describe('real browser HTML design editing', () => {
       { text: 'Target', color: 'rgb(255, 0, 0)', preview: false },
     );
   });
+  it('applies inspector text immediately and restores it with undo', async () => {
+    await openInteractionFixture();
+    await run(
+      `const f=document.querySelector('iframe');const store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;store.getState().select([f.contentDocument.querySelector('#title').getAttribute('data-sb-node')]);`,
+    );
+    await until(`!!document.querySelector('.design-inspector textarea')`);
+    await run(
+      `const input=document.querySelector('.design-inspector textarea');input.focus();input.select();`,
+    );
+    await b.send('Input.insertText', { text: 'Immediate title' });
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentDocument.querySelector('#title').textContent`,
+      ),
+      'Immediate title',
+    );
+    await run(`document.querySelector('.design-inspector textarea').blur();`);
+    await until(
+      `!document.querySelector('button[aria-label="실행 취소"]').disabled`,
+    );
+    await run(
+      `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='실행 취소').click();`,
+    );
+    await until(
+      `document.querySelector('.design-inspector textarea')?.value==='Original title'`,
+    );
+  });
+  it('edits rendered text without a popup and commits one undo step', async () => {
+    await openInteractionFixture();
+    await run(
+      `document.querySelector('iframe').contentDocument.querySelector('#title').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));`,
+    );
+    await until(
+      `document.querySelector('iframe').contentDocument.querySelector('#title').isContentEditable`,
+    );
+    assert.equal(
+      await b.evaluate(`!!document.querySelector('.inline-text-editor')`),
+      false,
+    );
+    await b.send('Input.insertText', { text: 'On canvas' });
+    const transient = await run(
+      `const d=document.querySelector('iframe').contentDocument;const {serialize,exportHtml}=await import('/src/features/design-editor/services/document.ts');const {captureDocument}=await import('/src/features/collaboration/services/document.ts');return {snapshot:serialize(d).includes('contenteditable'),html:exportHtml(d).includes('contenteditable'),shared:JSON.stringify(captureDocument(d)).includes('contenteditable')};`,
+    );
+    assert.deepEqual(transient, {
+      snapshot: false,
+      html: false,
+      shared: false,
+    });
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentDocument.querySelector('#title').textContent`,
+      ),
+      'On canvas',
+    );
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+    });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+    });
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentDocument.querySelector('#title').hasAttribute('contenteditable')`,
+      ),
+      false,
+    );
+    await run(
+      `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='실행 취소').click();`,
+    );
+    await until(
+      `document.querySelector('iframe').contentDocument.querySelector('#title').textContent==='Original title'`,
+    );
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentDocument.querySelector('#title').hasAttribute('contenteditable')`,
+      ),
+      false,
+    );
+  });
+  it('cancels inline text with Escape and preserves nested markup', async () => {
+    await openInteractionFixture();
+    const before = await b.evaluate(
+      `document.querySelector('iframe').contentDocument.querySelector('#nested').innerHTML`,
+    );
+    await run(
+      `document.querySelector('iframe').contentDocument.querySelector('#nested').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));`,
+    );
+    await b.send('Input.insertText', { text: 'Temporary' });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Escape',
+      code: 'Escape',
+    });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Escape',
+      code: 'Escape',
+    });
+    assert.equal(
+      await b.evaluate(
+        `document.querySelector('iframe').contentDocument.querySelector('#nested').innerHTML`,
+      ),
+      before,
+    );
+  });
+  it('reorders flow components over nested content before release and undoes once', async () => {
+    await openInteractionFixture();
+    const points = await run(
+      `const f=document.querySelector('iframe'),v=f.getBoundingClientRect();const point=(selector,edge)=>{const r=f.contentDocument.querySelector(selector).getBoundingClientRect();return {x:v.left+(r.left+(edge?5:r.width*.8))*.65,y:v.top+(r.top+(edge?5:r.height*.8))*.65}};return {start:point('#one',true),end:point('#two span',false)};`,
+    );
+    await pointerDrag(points.start, points.end, async () => {
+      await until(
+        `document.querySelector('iframe').contentDocument.querySelector('#row').firstElementChild.id==='two'`,
+      );
+    });
+    await run(
+      `[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='실행 취소').click();`,
+    );
+    await until(
+      `document.querySelector('iframe').contentDocument.querySelector('#row').firstElementChild.id==='one'`,
+    );
+  });
+  it('moves relative components with the mouse', async () => {
+    await openInteractionFixture();
+    const point = await run(
+      `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector('#relative').getBoundingClientRect();return {x:v.left+(r.left+5)*.65,y:v.top+(r.top+5)*.65};`,
+    );
+    await pointerDrag(point, { x: point.x + 26, y: point.y + 13 });
+    const result = await run(
+      `const f=document.querySelector('iframe'),css=f.contentWindow.getComputedStyle(f.contentDocument.querySelector('#relative'));return {left:parseFloat(css.left),top:parseFloat(css.top)};`,
+    );
+    assert.ok(Math.abs(result.left - 40) < 1);
+    assert.ok(Math.abs(result.top - 20) < 1);
+  });
+});
+
+async function openInteractionFixture() {
+  const html =
+    '<style>#row span{display:block}body{margin:0;padding:24px}#row{display:flex;gap:20px}#row>div{padding:20px;width:180px;height:80px;background:#eee}#relative{position:relative;width:200px;height:80px;background:#ddd;margin-top:20px}</style><h1 id="title">Original title</h1><p id="nested">Before <strong>nested</strong> after</p><main id="row"><div id="one"><span>One</span></div><div id="two"><span>Two</span></div></main><div id="relative">Relative</div>';
+  await run(
+    `window.confirm=()=>true;const store=(await import('/src/features/design-editor/stores/useDesign.ts')).useDesign;store.getState().update({zoom:.65});const transfer=new DataTransfer();transfer.items.add(new File([` +
+      JSON.stringify(html) +
+      `],'interaction.html',{type:'text/html'}));const input=document.querySelector('.design-toolbar input[type=file]');input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));`,
+  );
+  await until(
+    `!!document.querySelector('iframe')?.contentDocument.querySelector('#relative')`,
+  );
+  await wait(100);
+}
+
+async function pointerDrag(start, end, during = async () => {}) {
+  await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...start,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1,
+  });
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    ...end,
+    buttons: 1,
+  });
+  await during();
+  await b.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...end,
+    button: 'left',
+    buttons: 0,
+    clickCount: 1,
+  });
+  await wait(50);
+}
+
+it('measures repeated hover on the same component only once', async () => {
+  await openInteractionFixture();
+  await wait(100);
+  const count = await run(
+    `const d=document.querySelector('iframe').contentDocument;const el=d.querySelector('#title');let count=0;const original=el.getBoundingClientRect.bind(el);el.getBoundingClientRect=()=>{count++;return original()};for(let i=0;i<100;i++)el.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:50,clientY:50}));return count;`,
+  );
+  assert.ok(
+    count <= 1,
+    'Same-element hover should not measure geometry on every pointer move',
+  );
 });

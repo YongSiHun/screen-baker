@@ -72,6 +72,15 @@ function readRule(
   node['raw-rule:' + JSON.stringify([...path, segment])] = rule.cssText;
 }
 
+/** Temporary text editing controls stay local to the editor. */
+function capturedAttribute(element: Element, name: string) {
+  const transient =
+    element.hasAttribute('data-sb-text-edit') &&
+    ['contenteditable', 'data-sb-text-edit'].includes(name);
+
+  return !transient && name !== 'style' && name !== 'data-sb-priority';
+}
+
 /** DOM 요소를 필드 단위 상태로 변환한다. */
 function captureNode(element: Element): Record<string, string> {
   const node: Record<string, string> = {
@@ -84,7 +93,7 @@ function captureNode(element: Element): Record<string, string> {
     ),
   };
   [...element.attributes]
-    .filter(({ name }) => name !== 'style' && name !== 'data-sb-priority')
+    .filter(({ name }) => capturedAttribute(element, name))
     .forEach(({ name, value }) => {
       node['attr:' + name] = value;
     });

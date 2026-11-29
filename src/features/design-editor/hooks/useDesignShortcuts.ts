@@ -7,7 +7,9 @@ export function typingTarget(target: EventTarget | null) {
   const element = target as HTMLElement | null;
 
   return Boolean(
-    element?.closest('input,textarea,select,[contenteditable="true"]'),
+    element?.closest(
+      'input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]',
+    ),
   );
 }
 
