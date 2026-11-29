@@ -2449,11 +2449,15 @@ select {
   font-size: 12px;
   line-height: 1.7;
   color: #475569;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .collaboration-panel > b {
   display: block;
   font-size: 16px;
   color: #0f172a;
+  padding-right: 24px;
 }
 .collaboration-panel-close {
   position: absolute;
@@ -2461,26 +2465,52 @@ select {
   right: 12px;
 }
 .collaboration-panel p {
-  margin: 12px 0;
+  margin: 0;
   white-space: normal;
 }
 .collaboration-panel input {
   display: block;
   width: 100%;
-  margin: 6px 0 10px;
+  margin: 0;
 }
 .collaboration-panel .button {
   color: white;
+}
+.collaboration-link-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 8px;
+}
+.collaboration-link-actions input {
+  flex: 1;
+}
+.collaboration-link-actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.collaboration-participants {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.collaboration-participants > span {
+  flex-shrink: 0;
+  padding-top: 3px;
 }
 .collaboration-people {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 .collaboration-people span {
   border: 1px solid;
   border-radius: 6px;
   padding: 2px 6px;
+  white-space: nowrap;
 }
 .collaboration-people i {
   display: inline-block;
@@ -2488,6 +2518,27 @@ select {
   height: 7px;
   border-radius: 50%;
   margin-right: 4px;
+}
+.collaboration-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+.collaboration-actions button {
+  min-height: 36px;
+}
+.collaboration-actions > button:only-child {
+  grid-column: 1 / -1;
+}
+.collaboration-actions [role='alert'] {
+  grid-column: 1 / -1;
+}
+.design-editor .collaboration-actions .collaboration-end {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fff7f7;
 }
 .collaboration-overlay {
   position: absolute;

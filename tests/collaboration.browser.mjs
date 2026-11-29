@@ -507,6 +507,54 @@ test('creator can stop collaboration and immediately remove the room while keepi
   );
   const oldLink = await b.evaluate('location.href');
   await run(
+    second,
+    "document.querySelector('.collaboration-controls > button').click();",
+  );
+  await until(second, "!!document.querySelector('.collaboration-panel')");
+  assert.equal(
+    await second.evaluate("!!document.querySelector('.collaboration-end')"),
+    false,
+  );
+  await run(
+    second,
+    "window.confirm=message=>{window.leavePrompt=message;return false};[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='나만 나가기').click();",
+  );
+  assert.match(
+    await second.evaluate('window.leavePrompt'),
+    /협업에서 나갈까요/,
+  );
+  assert.match(await second.evaluate('location.href'), /\?room=/);
+  await run(
+    second,
+    "window.confirm=()=>true;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='나만 나가기').click();",
+  );
+  await until(second, "!new URL(location.href).searchParams.has('room')");
+  assert.match(await b.evaluate('location.href'), /\?room=/);
+  await second.send('Page.navigate', { url: oldLink });
+  await until(
+    second,
+    "document.querySelector('.collaboration-connection')?.textContent.includes('연결 완료')",
+  );
+  await until(
+    b,
+    "document.querySelector('.collaboration-people').children.length===2",
+  );
+  const layout = await run(
+    b,
+    "const row=document.querySelector('.collaboration-participants'),people=row.querySelector('.collaboration-people'),buttons=[...document.querySelectorAll('.collaboration-actions button')].map(e=>e.getBoundingClientRect());return {right:Math.abs(row.getBoundingClientRect().right-people.getBoundingClientRect().right),width:Math.abs(buttons[0].width-buttons[1].width),gap:Math.round(buttons[1].left-buttons[0].right),height:buttons.every(r=>r.height>=36)};",
+  );
+  assert.ok(layout.right < 1);
+  assert.ok(layout.width < 1);
+  assert.equal(layout.gap, 8);
+  assert.equal(layout.height, true);
+  const panelScreenshot = await b.send('Page.captureScreenshot', {
+    format: 'png',
+  });
+  await writeFile(
+    new URL('../.verification/collaboration-panel.png', import.meta.url),
+    Buffer.from(panelScreenshot.data, 'base64'),
+  );
+  await run(
     b,
     "window.confirm=()=>false;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지').click();",
   );

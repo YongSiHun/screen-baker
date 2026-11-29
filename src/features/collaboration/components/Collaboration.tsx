@@ -150,10 +150,10 @@ function SharePanel({
       {!shared && <CreateButton controller={controller} session={session} />}
       {state.room && <Invitation controller={controller} />}
       {shared && (
-        <>
+        <div className="collaboration-actions">
           <LeaveButton controller={controller} />
           <EndSharingButton controller={controller} />
-        </>
+        </div>
       )}
     </section>
   );
@@ -213,28 +213,31 @@ function Invitation({
 
   return (
     <>
-      <label>
-        초대 링크
-        <input
-          aria-label="세션 공유 URL"
-          readOnly
-          value={controller?.invitationUrl() || ''}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      </label>
-      <button onClick={() => void copy()}>공유 링크 복사</button>
-      <p role="status">{message}</p>
-      <p>
-        Room ID: {state.room?.roomId} · 참여자 {state.participants.length}명
-      </p>
-      <div className="collaboration-people">
-        {state.participants.map((person) => (
-          <span key={person.id} style={{ borderColor: person.color }}>
-            <i style={{ background: person.color }} />
-            익명 {person.id.slice(0, 4)}
-            {person.id === controller?.clientId ? ' (나)' : ''}
-          </span>
-        ))}
+      <div className="collaboration-invitation">
+        <label htmlFor="collaboration-invitation-url">초대 링크</label>
+        <div className="collaboration-link-actions">
+          <input
+            id="collaboration-invitation-url"
+            aria-label="세션 공유 URL"
+            readOnly
+            value={controller?.invitationUrl() || ''}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <button onClick={() => void copy()}>공유 링크 복사</button>
+        </div>
+      </div>
+      {message && <p role="status">{message}</p>}
+      <div className="collaboration-participants">
+        <span>참여자 {state.participants.length}명</span>
+        <div className="collaboration-people" aria-label="참여자 목록">
+          {state.participants.map((person) => (
+            <span key={person.id} style={{ borderColor: person.color }}>
+              <i style={{ background: person.color }} />
+              익명 {person.id.slice(0, 4)}
+              {person.id === controller?.clientId ? ' (나)' : ''}
+            </span>
+          ))}
+        </div>
       </div>
     </>
   );
@@ -250,10 +253,26 @@ function LeaveButton({
   const disabled = state.pending && state.status === 'connected';
 
   return (
-    <button disabled={disabled} onClick={() => controller?.leave()}>
+    <button disabled={disabled} onClick={() => leaveCollaboration(controller)}>
       나만 나가기
     </button>
   );
+}
+
+/** 나만 나가기는 서버 데이터를 유지한다는 점을 확인한다. */
+function leaveCollaboration(
+  controller: CollaborationSession | null,
+  askFirst = true,
+) {
+  const confirmed =
+    !askFirst ||
+    window.confirm(
+      '협업에서 나갈까요? 다른 참여자와 서버 데이터는 유지되며, 현재 화면은 단독으로 계속 편집할 수 있습니다.',
+    );
+
+  if (confirmed) {
+    controller?.leave();
+  }
 }
 
 /** 서버 삭제는 생성자가 내용을 확인한 뒤 명시적으로 요청한다. */
@@ -303,7 +322,11 @@ function EndSharingAction({
 
   return (
     <>
-      <button disabled={ending} onClick={() => void end()}>
+      <button
+        className="collaboration-end"
+        disabled={ending}
+        onClick={() => void end()}
+      >
         {ending ? '서버 데이터 삭제 중…' : '협업모드 중지'}
       </button>
       {error && <p role="alert">{error}</p>}
@@ -331,7 +354,9 @@ export function CollaborationNotice({
       {state.status === 'failed' && (
         <button onClick={() => controller?.retryConnection()}>다시 연결</button>
       )}
-      <button onClick={() => controller?.leave()}>
+      <button
+        onClick={() => leaveCollaboration(controller, state.status !== 'idle')}
+      >
         {state.status === 'idle' ? '알림 닫기' : '협업 나가기'}
       </button>
     </div>
