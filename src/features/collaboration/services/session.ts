@@ -19,6 +19,11 @@ import type {
 } from '../protocol';
 import type { Transport, TransportFactory } from '../types/transport';
 import { transportFactory } from '../data/transport';
+import {
+  readOwnership,
+  removeOwnership,
+  saveOwnership,
+} from '../data/ownership';
 import { captureDocument, restoreDocument } from './document';
 import type { CollaborationState, CollaborationPorts } from '../types/state';
 import { initialCollaborationState } from '../types/state';
@@ -30,6 +35,7 @@ export class CollaborationSession {
   private factory: TransportFactory | null = null;
   private transport: Transport | null = null;
   private room: RoomLink | null = null;
+  private ownerToken = '';
   private authoritative: DocumentState = {};
   private visible: DocumentState = {};
   private queued: Change[] = [];
@@ -80,11 +86,14 @@ export class CollaborationSession {
     try {
       this.prepareSheet(document);
       this.factory = await transportFactory();
-      this.room = await this.factory.create({
+      const created = await this.factory.create({
         protocol: 1,
         filename: this.session.filename,
         document: captureDocument(document),
       });
+      this.ownerToken = created.ownerToken;
+      this.room = { roomId: created.roomId, token: created.token };
+      saveOwnership(this.room.roomId, this.ownerToken);
       this.setLink(this.room);
       this.connect();
     } catch (error) {
@@ -110,6 +119,7 @@ export class CollaborationSession {
   /** 공유 토큰을 확인하고 협업에 참여한다. */
   async join(room: RoomLink) {
     this.room = room;
+    this.ownerToken = readOwnership(room.roomId);
     this.session.collaboration = true;
     this.update({ room, status: 'connecting', error: '' });
 
@@ -163,6 +173,10 @@ export class CollaborationSession {
     this.lastMessage = Date.now();
     switch (message.type) {
       case 'pong':
+        return;
+      case 'ended':
+        this.sharingEnded();
+
         return;
       case 'ack':
         this.pending.delete(message.mutationId);
@@ -425,10 +439,42 @@ export class CollaborationSession {
   copyInvitation() {
     return copyInvitation();
   }
+  /** 현재 탭이 공유 종료 권한을 갖는지 확인한다. */
+  canEnd() {
+    return Boolean(this.room && this.ownerToken && this.factory);
+  }
+  /** 서버 삭제 성공 후에만 단독 편집으로 돌아간다. */
+  async end() {
+    const unavailable = !this.room || !this.ownerToken || !this.factory;
+
+    if (unavailable) {
+      throw new Error('공유를 만든 사람만 종료할 수 있습니다.');
+    }
+
+    const room = this.room!;
+    await this.factory!.end(room, this.ownerToken);
+    removeOwnership(room.roomId);
+    this.sharingEnded();
+  }
+  /** 서버의 종료 알림을 처리하고 현재 화면은 단독 편집으로 보존한다. */
+  private sharingEnded() {
+    const roomId = this.room?.roomId;
+
+    if (roomId) {
+      removeOwnership(roomId);
+    }
+
+    this.leave();
+    this.update({
+      error:
+        '공유가 종료되어 서버 데이터와 초대 링크가 삭제되었습니다. 현재 화면은 단독으로 계속 편집할 수 있습니다.',
+    });
+  }
   /** 공유 URL을 제거하고 단독 편집으로 돌아간다. */
   leave() {
     this.clearConnection();
     this.room = null;
+    this.ownerToken = '';
     this.queued = [];
     this.pending.clear();
     this.session.collaboration = false;

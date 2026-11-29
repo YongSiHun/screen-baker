@@ -144,31 +144,51 @@ export function Inspector({ session }: { session: DesignSession }) {
           <br />
           Ctrl/Cmd + 클릭으로 다중 선택
           <br />
-          더블 클릭으로 텍스트 편집
+          텍스트 클릭으로 바로 편집
         </p>
       )}
-      {document && (
-        <details>
-          <summary>문서 CSS 변수</summary>
-          {documentVariables(document).map(([name, value]) => (
-            <label key={name}>
-              {name}
-              <input
-                key={name + value}
-                defaultValue={value}
-                onBlur={(event) => {
-                  try {
-                    session.variable(name, event.target.value);
-                  } catch (error) {
-                    state.update({ message: (error as Error).message });
-                  }
-                }}
-              />
-            </label>
-          ))}
-        </details>
-      )}
+      {document && <DocumentVariables document={document} session={session} />}
     </aside>
+  );
+}
+
+function DocumentVariables({
+  document,
+  session,
+}: {
+  document: Document;
+  session: DesignSession;
+}) {
+  const variables = documentVariables(document);
+
+  return (
+    <details>
+      <summary>문서 CSS 변수</summary>
+      {variables.length === 0 && (
+        <p className="design-hint">
+          이 문서에는 CSS 변수가 없습니다. 개별 요소의 색상과 크기는 위 속성에서
+          수정하세요.
+        </p>
+      )}
+      {variables.map(([name, value]) => (
+        <label key={name}>
+          {name}
+          <input
+            key={name + value}
+            defaultValue={value}
+            onBlur={(event) => {
+              try {
+                session.variable(name, event.target.value);
+              } catch (error) {
+                useDesign
+                  .getState()
+                  .update({ message: (error as Error).message });
+              }
+            }}
+          />
+        </label>
+      ))}
+    </details>
   );
 }
 

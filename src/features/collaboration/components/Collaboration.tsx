@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DesignSession } from '../../design-editor/services/session';
 import { useDesign } from '../../design-editor/stores/useDesign';
 import { useCollaboration } from '../stores/useCollaboration';
@@ -18,6 +18,8 @@ type ControlsProps = {
 export function CollaborationControls({ controller, session }: ControlsProps) {
   const state = useCollaboration();
   const [expanded, setExpanded] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const frameDocument = session.document;
   const shared = state.status !== 'idle';
   useEffect(() => {
     const connected = state.status === 'connected';
@@ -26,9 +28,44 @@ export function CollaborationControls({ controller, session }: ControlsProps) {
       setExpanded(false);
     }
   }, [state.status]);
+  useEffect(() => {
+    const closed = !expanded;
+
+    if (closed) {
+      return;
+    }
+
+    const outside = (event: Event) => {
+      const clickedOutside = !controls.current?.contains(event.target as Node);
+
+      if (clickedOutside) {
+        setExpanded(false);
+      }
+    };
+
+    const escape = (event: KeyboardEvent) => {
+      const pressedEscape = event.key === 'Escape';
+
+      if (pressedEscape) {
+        setExpanded(false);
+      }
+    };
+
+    const documents = frameDocument ? [document, frameDocument] : [document];
+    documents.forEach((target) => {
+      target.addEventListener('pointerdown', outside, true);
+      target.addEventListener('keydown', escape, true);
+    });
+
+    return () =>
+      documents.forEach((target) => {
+        target.removeEventListener('pointerdown', outside, true);
+        target.removeEventListener('keydown', escape, true);
+      });
+  }, [expanded, frameDocument]);
 
   return (
-    <div className="collaboration-controls">
+    <div className="collaboration-controls" ref={controls}>
       <button
         disabled={shareDisabled(session, shared)}
         onClick={() => setExpanded(!expanded)}
@@ -55,7 +92,7 @@ function shareDisabled(session: DesignSession, shared: boolean) {
 
 /** 참여자 수를 공유 버튼에 표시한다. */
 function shareLabel(shared: boolean, count: number) {
-  return shared ? '공유 · ' + count + '명' : '공유';
+  return shared ? '함께 편집 · ' + count + '명' : '함께 편집';
 }
 
 /** 현재 연결 상태를 안내한다. */
@@ -104,31 +141,18 @@ function SharePanel({
       >
         ×
       </button>
+      <p>초대 링크로 함께 수정할 수 있습니다.</p>
       <p>
-        공유 링크를 가진 사람은 로그인 없이 화면을 보고 수정할 수 있습니다.
-        신뢰하는 사람에게만 링크를 전달해 주세요.
-      </p>
-      <p>
-        협업 변경은 서버에 자동 저장됩니다.{' '}
-        <strong>
-          마지막 수정 후 30일 동안 수정이 없으면 편집방과 데이터가 삭제되며
-          링크도 만료됩니다.
-        </strong>{' '}
-        접속이나 커서 이동은 보관 기간을 연장하지 않습니다. 필요한 화면은 HTML로
-        내보내 보관해 주세요.
+        협업모드를 중지하면 세션이 초기화되고 서버 데이터가 즉시 삭제됩니다.
+        초대 링크도 만료됩니다.
       </p>
       <MockNotice />
       {!shared && <CreateButton controller={controller} session={session} />}
       {state.room && <Invitation controller={controller} />}
       {shared && (
         <>
-          <p>
-            연결 중이거나 끊긴 동안 편집이 잠깁니다. 재연결하면 서버의 최신
-            화면을 불러오며 미확정 변경은 복구되지 않을 수 있습니다. 협업 중에는
-            다른 사람의 작업을 보호하기 위해 실행 취소·다시 실행이
-            비활성화됩니다.
-          </p>
           <LeaveButton controller={controller} />
+          <EndSharingButton controller={controller} />
         </>
       )}
     </section>
@@ -164,7 +188,7 @@ function CreateButton({ controller, session }: ControlsProps) {
       disabled={disabled}
       onClick={() => void controller?.create()}
     >
-      협업 세션 만들기
+      함께 편집 시작하기
     </button>
   );
 }
@@ -227,8 +251,63 @@ function LeaveButton({
 
   return (
     <button disabled={disabled} onClick={() => controller?.leave()}>
-      협업 나가기 · 단독 편집 계속
+      나만 나가기
     </button>
+  );
+}
+
+/** 서버 삭제는 생성자가 내용을 확인한 뒤 명시적으로 요청한다. */
+function EndSharingButton({
+  controller,
+}: {
+  controller: CollaborationSession | null;
+}) {
+  const unavailable = !controller?.canEnd();
+
+  if (unavailable) {
+    return null;
+  }
+
+  return <EndSharingAction controller={controller!} />;
+}
+
+function EndSharingAction({
+  controller,
+}: {
+  controller: CollaborationSession;
+}) {
+  const [ending, setEnding] = useState(false);
+  const [error, setError] = useState('');
+  const end = async () => {
+    const confirmed = window.confirm(
+      '협업모드를 중지하고 서버 데이터를 즉시 삭제할까요? 모든 참여자의 연결과 초대 링크가 종료됩니다. 서버 데이터는 복구할 수 없으며, 현재 화면은 각자의 브라우저에 남습니다.',
+    );
+
+    const cancelled = !confirmed;
+
+    if (cancelled) {
+      return;
+    }
+
+    setEnding(true);
+    setError('');
+
+    try {
+      await controller.end();
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setEnding(false);
+    }
+  };
+
+  return (
+    <>
+      <button disabled={ending} onClick={() => void end()}>
+        {ending ? '서버 데이터 삭제 중…' : '협업모드 중지'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
 }
 
@@ -239,9 +318,8 @@ export function CollaborationNotice({
   controller: CollaborationSession | null;
 }) {
   const state = useCollaboration();
-  const warning = state.status !== 'idle' && state.status !== 'connected';
-
-  const noWarning = !warning;
+  const warning = !['idle', 'connected'].includes(state.status);
+  const noWarning = !warning && !state.error;
 
   if (noWarning) {
     return null;
@@ -253,7 +331,9 @@ export function CollaborationNotice({
       {state.status === 'failed' && (
         <button onClick={() => controller?.retryConnection()}>다시 연결</button>
       )}
-      <button onClick={() => controller?.leave()}>협업 나가기</button>
+      <button onClick={() => controller?.leave()}>
+        {state.status === 'idle' ? '알림 닫기' : '협업 나가기'}
+      </button>
     </div>
   );
 }

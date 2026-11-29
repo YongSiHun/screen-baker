@@ -421,7 +421,7 @@ function DesignStatus({
         {right ? '속성 접기' : '속성 펼치기'}
       </button>
       <span>
-        드래그: 요소 이동 · Alt + 드래그: 순서 변경 · 더블클릭: 텍스트 편집 ·
+        드래그: 요소 이동 · Alt + 드래그: 순서 변경 · 텍스트 클릭: 바로 편집 ·
         Space + 드래그: 화면 이동 · Ctrl/Cmd + 휠: 확대 · Shift + 크기 조절:
         비율 유지
       </span>

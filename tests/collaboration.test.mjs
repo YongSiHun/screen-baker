@@ -116,6 +116,9 @@ function context() {
     getWebSockets() {
       return sockets.filter((s) => !s.closed);
     },
+    blockConcurrencyWhile(callback) {
+      return callback();
+    },
   };
 }
 
@@ -123,6 +126,7 @@ async function setup() {
   const ctx = context();
   const room = new CollaborationRoom(ctx);
   const token = '0123456789abcdef'.repeat(4);
+  const ownerToken = 'fedcba9876543210'.repeat(4);
   const response = await room.fetch(
     new Request('https://room/initialize', {
       method: 'POST',
@@ -131,6 +135,7 @@ async function setup() {
         filename: 'test.html',
         document: initial(),
         tokenHash: await tokenHash(token),
+        ownerTokenHash: await tokenHash(ownerToken),
       }),
     }),
   );
@@ -156,7 +161,7 @@ async function setup() {
     }),
   );
 
-  return { ctx, room, first, second, token };
+  return { ctx, room, first, second, token, ownerToken };
 }
 
 const edit = (room, socket, id, changes, baseVersion = 0) =>
@@ -169,6 +174,57 @@ const edit = (room, socket, id, changes, baseVersion = 0) =>
       changes,
     }),
   );
+
+test('only the creator can end sharing, delete all rows and invalidate every connection and invitation', async () => {
+  const { ctx, first, second, token, ownerToken } = await setup();
+  const room = new CollaborationRoom(ctx);
+  const request = (credential) =>
+    new Request(
+      'https://app/api/collaboration/rooms/' + crypto.randomUUID() + '/end',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://app', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ownerToken: credential }),
+      },
+    );
+  const env = {
+    COLLABORATION_ROOMS: { idFromName: (name) => name, get: () => room },
+  };
+  assert.equal((await routeCollaboration(request(token), env)).status, 403);
+  assert.equal((await routeCollaboration(request('wrong'), env)).status, 403);
+  assert.equal(first.closed, false);
+  assert.equal(ctx.db.prepare('SELECT count(*) AS n FROM room').get().n, 1);
+  assert.equal(
+    first.messages.some((m) => JSON.stringify(m).includes(ownerToken)),
+    false,
+  );
+  assert.equal(
+    (await routeCollaboration(request(ownerToken), env)).status,
+    200,
+  );
+
+  for (const table of ['room', 'nodes', 'html', 'mutations']) {
+    assert.equal(
+      ctx.db.prepare('SELECT count(*) AS n FROM ' + table).get().n,
+      0,
+    );
+  }
+
+  assert.equal(first.closed, true);
+  assert.equal(second.closed, true);
+  assert.equal(first.messages.at(-1).type, 'ended');
+  const join = await room.fetch(
+    new Request('https://room/join', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  );
+  assert.equal(join.status, 404);
+  await edit(room, first, 'late-after-end', [
+    { id: 'a', field: 'text:end', value: 'must not resurrect' },
+  ]);
+  assert.equal(ctx.db.prepare('SELECT count(*) AS n FROM nodes').get().n, 0);
+});
 test('independent properties merge, same property follows server order and deletions do not resurrect', () => {
   let state = initial();
   state = applyChanges(state, [

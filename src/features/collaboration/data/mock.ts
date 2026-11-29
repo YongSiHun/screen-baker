@@ -24,6 +24,7 @@ const database = new Promise<IDBDatabase>((resolve, reject) => {
 });
 type MockRoom = {
   token: string;
+  ownerToken: string;
   filename: string;
   document: DocumentState;
   version: number;
@@ -49,15 +50,41 @@ export const mockTransport: TransportFactory = {
     const room = {
       roomId: crypto.randomUUID(),
       token: crypto.randomUUID() + crypto.randomUUID(),
+      ownerToken: [...crypto.getRandomValues(new Uint8Array(32))]
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join(''),
     };
     await roomData(room.roomId, {
       token: room.token,
+      ownerToken: room.ownerToken,
       filename: body.filename,
       document: body.document,
       version: 0,
     });
 
     return room;
+  },
+  /** 개발 모드에서도 생성자만 저장 데이터를 삭제할 수 있다. */
+  async end(room, ownerToken) {
+    await navigator.locks.request('sb-room-' + room.roomId, async () => {
+      const data = await roomData(room.roomId);
+      const denied = !data || data.ownerToken !== ownerToken;
+
+      if (denied) {
+        throw new Error('공유를 만든 사람만 종료할 수 있습니다.');
+      }
+
+      const db = await database;
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('rooms', 'readwrite');
+        tx.objectStore('rooms').delete(room.roomId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      const channel = new BroadcastChannel('screen-baker-room-' + room.roomId);
+      channel.postMessage({ message: { type: 'ended' } });
+      channel.close();
+    });
   },
   /** 공유방의 통신 연결을 시작한다. */
   connect(room, clientId, receive, disconnected) {
@@ -105,7 +132,13 @@ class MockConnection {
       return;
     }
 
-    this.receive({ type: 'snapshot', ...data, participants: [this.person] });
+    this.receive({
+      type: 'snapshot',
+      filename: data.filename,
+      document: data.document,
+      version: data.version,
+      participants: [this.person],
+    });
     this.announce();
   }
   /** 탭에서 받은 확정 변경과 접속 정보를 분기한다. */

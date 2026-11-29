@@ -4,6 +4,7 @@ import { difference, renderDocument } from '../features/collaboration/protocol';
 export type Metadata = {
   filename: string;
   tokenHash: string;
+  ownerTokenHash?: string;
   version: number;
   createdAt: number;
   updatedAt: number;

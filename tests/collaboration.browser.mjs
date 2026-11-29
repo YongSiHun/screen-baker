@@ -378,6 +378,39 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
     "document.querySelector('.collaboration-controls > button').click();",
   );
   await until(b, "!!document.querySelector('.collaboration-panel .button')");
+  assert.match(
+    await b.evaluate(
+      "document.querySelector('.collaboration-controls > button').textContent",
+    ),
+    /함께 편집/,
+  );
+  await run(
+    b,
+    "document.querySelector('.collaboration-panel b').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));",
+  );
+  assert.equal(
+    await b.evaluate("!!document.querySelector('.collaboration-panel')"),
+    true,
+  );
+  await run(
+    b,
+    "document.querySelector('.design-filename').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));",
+  );
+  await until(b, "!document.querySelector('.collaboration-panel')");
+  await run(
+    b,
+    "document.querySelector('.collaboration-controls > button').click();",
+  );
+  await until(b, "!!document.querySelector('.collaboration-panel')");
+  await run(
+    b,
+    "document.querySelector('iframe').contentDocument.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));",
+  );
+  await until(b, "!document.querySelector('.collaboration-panel')");
+  await run(
+    b,
+    "document.querySelector('.collaboration-controls > button').click();",
+  );
   await run(
     b,
     "document.querySelector('.collaboration-panel .button').click();",
@@ -410,7 +443,7 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
     await b.evaluate(
       "document.querySelector('.collaboration-panel').textContent",
     ),
-    /30일/,
+    /세션이 초기화되고 서버 데이터가 즉시 삭제/,
   );
   await run(
     b,
@@ -451,5 +484,67 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
   await writeFile(
     new URL('../.verification/collaboration-ui.png', import.meta.url),
     Buffer.from(screenshot.data, 'base64'),
+  );
+});
+
+test('creator can stop collaboration and immediately remove the room while keeping both local canvases', async () => {
+  await run(
+    b,
+    "document.querySelector('.collaboration-controls > button').click();",
+  );
+  await until(
+    b,
+    "!![...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지')",
+  );
+  assert.equal(
+    await second.evaluate(
+      "!![...document.querySelectorAll('button')].find(e=>e.textContent==='협업모드 중지')",
+    ),
+    false,
+  );
+  const roomId = await b.evaluate(
+    "new URL(location.href).searchParams.get('room')",
+  );
+  const oldLink = await b.evaluate('location.href');
+  await run(
+    b,
+    "window.confirm=()=>false;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지').click();",
+  );
+  assert.match(await b.evaluate('location.href'), /\?room=/);
+  await run(
+    b,
+    "window.confirm=()=>true;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지').click();",
+  );
+  await until(b, "!new URL(location.href).searchParams.has('room')");
+  await until(second, "!new URL(location.href).searchParams.has('room')");
+  assert.equal(
+    await b.evaluate(
+      "!!document.querySelector('iframe').contentDocument.querySelector('#ui-node')",
+    ),
+    true,
+  );
+  assert.equal(
+    await second.evaluate(
+      "!!document.querySelector('iframe').contentDocument.querySelector('#ui-node')",
+    ),
+    true,
+  );
+  assert.equal(
+    await b.evaluate(
+      `sessionStorage.getItem('sb-room-owner:'+${JSON.stringify(roomId)})`,
+    ),
+    null,
+  );
+  assert.equal(
+    await run(
+      b,
+      `const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('screen-baker-collaboration-mock',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return await new Promise(resolve=>{const r=db.transaction('rooms').objectStore('rooms').get(${JSON.stringify(roomId)});r.onsuccess=()=>resolve(r.result===undefined)});`,
+    ),
+    true,
+  );
+  await second.send('Page.navigate', { url: oldLink });
+  await until(
+    second,
+    "document.querySelector('.collaboration-connection')?.textContent.includes('연결 실패')",
   );
 });

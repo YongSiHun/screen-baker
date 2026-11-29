@@ -7,6 +7,7 @@ export type Participant = {
   cursor: { x: number; y: number } | null;
 };
 export type RoomLink = { roomId: string; token: string };
+export type CreatedRoom = RoomLink & { ownerToken: string };
 export type CreateRoom = {
   protocol: 1;
   filename: string;
@@ -20,6 +21,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: 'ack'; mutationId: string }
   | { type: 'pong' }
+  | { type: 'ended' }
   | {
       type: 'snapshot';
       version: number;

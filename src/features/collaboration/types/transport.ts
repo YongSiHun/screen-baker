@@ -1,6 +1,7 @@
 import type {
   ClientMessage,
   CreateRoom,
+  CreatedRoom,
   RoomLink,
   ServerMessage,
 } from '../protocol';
@@ -9,7 +10,8 @@ export interface Transport {
   close(): void;
 }
 export interface TransportFactory {
-  create(body: CreateRoom): Promise<RoomLink>;
+  create(body: CreateRoom): Promise<CreatedRoom>;
+  end(room: RoomLink, ownerToken: string): Promise<void>;
   connect(
     room: RoomLink,
     clientId: string,

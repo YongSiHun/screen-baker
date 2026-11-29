@@ -62,8 +62,6 @@ export class CollaborationRoom {
   }
   /** 방 생성과 참여·WebSocket 요청을 분기한다. */
   async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-
     const initialization = isInitialization(request);
 
     if (initialization) {
@@ -95,13 +93,51 @@ export class CollaborationRoom {
       );
     }
 
+    return this.routeRoomRequest(request, metadata);
+  }
+  /** 인증이 필요한 방 단위 동작을 분기한다. */
+  private routeRoomRequest(request: Request, metadata: Metadata) {
+    const url = new URL(request.url);
     const joining = request.method === 'POST' && url.pathname.endsWith('/join');
 
     if (joining) {
       return this.join(request, metadata);
     }
 
+    const ending = request.method === 'POST' && url.pathname.endsWith('/end');
+
+    if (ending) {
+      return this.end(request, metadata);
+    }
+
     return this.upgrade(request);
+  }
+  /** 생성자 전용 토큰을 검증하고 방과 연결을 즉시 종료한다. */
+  private async end(request: Request, metadata: Metadata) {
+    const body = (await request.json()) as { ownerToken?: unknown };
+    const valid =
+      typeof body.ownerToken === 'string' &&
+      /^[a-f0-9]{64}$/.test(body.ownerToken);
+    const hash = valid ? await tokenHash(body.ownerToken as string) : '';
+    const denied = !metadata.ownerTokenHash || hash !== metadata.ownerTokenHash;
+
+    if (denied) {
+      return json(
+        {
+          code: 'OWNER_REQUIRED',
+          message: '공유를 만든 사람만 종료할 수 있습니다.',
+        },
+        403,
+      );
+    }
+
+    await this.ctx.blockConcurrencyWhile(() => this.repository.clear());
+    this.broadcast({ type: 'ended' });
+    this.ctx
+      .getWebSockets()
+      .forEach((socket) => socket.close(1008, 'Room ended'));
+
+    return json({ ended: true });
   }
   /** 공유 토큰을 확인하고 협업에 참여한다. */
   private async join(request: Request, metadata: Metadata) {
@@ -172,12 +208,16 @@ export class CollaborationRoom {
       return json({ code: 'ROOM_EXISTS' }, 409);
     }
 
-    const body = (await request.json()) as CreateRoom & { tokenHash: string };
+    const body = (await request.json()) as CreateRoom & {
+      tokenHash: string;
+      ownerTokenHash?: string;
+    };
     validateDocument(body.document);
     const now = Date.now();
     const metadata: Metadata = {
       filename: String(body.filename).slice(0, 255),
       tokenHash: body.tokenHash,
+      ownerTokenHash: body.ownerTokenHash,
       version: 0,
       createdAt: now,
       updatedAt: now,

@@ -7,6 +7,7 @@ import {
   elementById,
   nodeId,
   selectedElements,
+  directText,
 } from '../services/document';
 import { dropFlow, movePosition, localDelta } from '../services/movement';
 import { handleShortcut, typingTarget } from '../hooks/useDesignShortcuts';
@@ -157,6 +158,18 @@ export function DesignCanvas({
       setMenu({ x: event.clientX, y: event.clientY });
     };
 
+    const editTextOnClick = (element: HTMLElement, event: PointerEvent) => {
+      const hasText = Boolean(directText(element).trim());
+
+      if (hasText) {
+        finishText();
+        finishText = editInlineText(element, session, {
+          x: event.clientX,
+          y: event.clientY,
+        });
+      }
+    };
+
     const wheel = (event: WheelEvent) => {
       const hasZoomModifier = event.ctrlKey || event.metaKey;
 
@@ -230,7 +243,9 @@ export function DesignCanvas({
       const singleSelection = !multi;
 
       if (singleSelection) {
-        startDrag(event, document, session, selected);
+        startDrag(event, document, session, selected, (next) =>
+          editTextOnClick(element, next),
+        );
       }
     };
 
@@ -587,6 +602,7 @@ function startDrag(
   document: Document,
   session: DesignSession,
   ids: string[],
+  onClick: (event: PointerEvent) => void,
 ) {
   const element = elementById(document, ids[0]);
   const unavailable = !element || element === document.body;
@@ -685,6 +701,12 @@ function startDrag(
 
     if (moved) {
       session.end();
+
+      return;
+    }
+
+    if (released) {
+      onClick(next);
     }
   };
 

@@ -161,14 +161,13 @@ it('drags the pressed child even when its parent was selected', async () => {
   );
 });
 
-it('edits text at the double-clicked caret without replacing the entire heading', async () => {
+it('edits text at the first click without replacing the entire heading', async () => {
   await openFile();
   const original = await b.evaluate(
     `document.querySelector('iframe').contentDocument.querySelector('.intro h1').textContent`,
   );
   const p = await point('.intro h1');
   await click(p);
-  await click(p, 2);
   await until(
     `document.querySelector('iframe').contentDocument.querySelector('.intro h1').isContentEditable`,
   );
@@ -231,7 +230,6 @@ it('retains the editing connection and uploaded DOM after Fast Refresh', async (
   );
   const moved = await point('.intro h1');
   await click(moved);
-  await click(moved, 2);
   await until(
     `document.querySelector('iframe').contentDocument.querySelector('.intro h1').isContentEditable`,
   );

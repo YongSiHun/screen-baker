@@ -1,6 +1,7 @@
 import type {
   ClientMessage,
   CreateRoom,
+  CreatedRoom,
   RoomLink,
   ServerMessage,
 } from '../protocol';
@@ -11,8 +12,29 @@ const base = () =>
     /\/$/,
     '',
   ) + '/api/collaboration/rooms';
+/** 생성자 전용 토큰으로 서버의 방과 저장 데이터를 삭제한다. */
+async function endRoom(room: RoomLink, ownerToken: string) {
+  const response = await fetch(
+    base() + '/' + encodeURIComponent(room.roomId) + '/end',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ownerToken }),
+      signal: AbortSignal.timeout(12000),
+    },
+  );
+  const failed = !response.ok;
+
+  if (failed) {
+    const result = await response.json();
+    throw new Error(
+      result.message || '공유를 종료하지 못했습니다. 다시 시도해 주세요.',
+    );
+  }
+}
+
 /** 공유방 생성 요청을 처리한다. */
-async function createRoom(body: CreateRoom): Promise<RoomLink> {
+async function createRoom(body: CreateRoom): Promise<CreatedRoom> {
   const response = await fetch(base(), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -138,6 +160,7 @@ class NativeConnection implements Transport {
 }
 export const websocketTransport: TransportFactory = {
   create: createRoom,
+  end: endRoom,
   connect: (room, clientId, receive, disconnected) =>
     new NativeConnection(room, clientId, receive, disconnected),
 };

@@ -94,7 +94,7 @@ async function handle(request: Request, env: CollaborationEnv) {
   }
 
   const match =
-    /^\/api\/collaboration\/rooms\/([a-f0-9-]{36})\/(ws|join)$/.exec(
+    /^\/api\/collaboration\/rooms\/([a-f0-9-]{36})\/(ws|join|end)$/.exec(
       url.pathname,
     );
 
@@ -164,11 +164,18 @@ async function createRoom(request: Request, env: CollaborationEnv) {
   const token = [...crypto.getRandomValues(new Uint8Array(32))]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+  const ownerToken = [...crypto.getRandomValues(new Uint8Array(32))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
   const rooms = env.COLLABORATION_ROOMS!;
   const response = await rooms.get(rooms.idFromName(roomId)).fetch(
     new Request('https://room/initialize', {
       method: 'POST',
-      body: JSON.stringify({ ...body, tokenHash: await tokenHash(token) }),
+      body: JSON.stringify({
+        ...body,
+        tokenHash: await tokenHash(token),
+        ownerTokenHash: await tokenHash(ownerToken),
+      }),
     }),
   );
 
@@ -179,7 +186,13 @@ async function createRoom(request: Request, env: CollaborationEnv) {
   }
 
   return json(
-    { protocol: 1, roomId, token, ...((await response.json()) as object) },
+    {
+      protocol: 1,
+      roomId,
+      token,
+      ownerToken,
+      ...((await response.json()) as object),
+    },
     201,
   );
 }
@@ -205,5 +218,5 @@ function enforceBodyLimit(
 
 /** 참여 또는 WebSocket 경로의 메서드를 확인한다. */
 function validRoomRequest(request: Request, match: RegExpExecArray | null) {
-  return match && request.method === (match[2] === 'join' ? 'POST' : 'GET');
+  return match && request.method === (match[2] === 'ws' ? 'GET' : 'POST');
 }
