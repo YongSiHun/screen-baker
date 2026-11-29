@@ -388,6 +388,18 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
   );
   const link = await b.evaluate('location.href');
   assert.match(link, /\?room=.*#token=/);
+  await until(b, "!document.querySelector('.collaboration-panel')");
+  assert.equal(
+    await b.evaluate(
+      "document.querySelector('.collaboration-controls > button').getAttribute('aria-expanded')",
+    ),
+    'false',
+  );
+  await run(
+    b,
+    "document.querySelector('.collaboration-controls > button').click();",
+  );
+  await until(b, '!!document.querySelector(\'[aria-label="세션 공유 URL"]\')');
   assert.equal(
     await b.evaluate(
       'document.querySelector(\'[aria-label="세션 공유 URL"]\').value',
@@ -405,6 +417,11 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
     `Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedInvitation=value}}});[...document.querySelectorAll('.collaboration-panel button')].find(button=>button.textContent==='공유 링크 복사').click();`,
   );
   await until(b, 'window.copiedInvitation===location.href');
+  await run(
+    b,
+    'document.querySelector(\'[aria-label="공유창 닫기"]\').click();',
+  );
+  await until(b, "!document.querySelector('.collaboration-panel')");
   await second.send('Page.navigate', { url: link });
   await pause(400);
   await until(

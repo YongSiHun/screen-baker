@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DesignSession } from '../../design-editor/services/session';
 import { useDesign } from '../../design-editor/stores/useDesign';
 import { useCollaboration } from '../stores/useCollaboration';
@@ -19,6 +19,13 @@ export function CollaborationControls({ controller, session }: ControlsProps) {
   const state = useCollaboration();
   const [expanded, setExpanded] = useState(false);
   const shared = state.status !== 'idle';
+  useEffect(() => {
+    const connected = state.status === 'connected';
+
+    if (connected) {
+      setExpanded(false);
+    }
+  }, [state.status]);
 
   return (
     <div className="collaboration-controls">
@@ -30,7 +37,13 @@ export function CollaborationControls({ controller, session }: ControlsProps) {
         {shareLabel(shared, state.participants.length)}
       </button>
       {shared && <ConnectionLabel />}
-      {expanded && <SharePanel controller={controller} session={session} />}
+      {expanded && (
+        <SharePanel
+          controller={controller}
+          session={session}
+          onClose={() => setExpanded(false)}
+        />
+      )}
     </div>
   );
 }
@@ -72,13 +85,25 @@ function SavedLabel() {
 }
 
 /** 공유 권한과 보관 정책을 안내한다. */
-function SharePanel({ controller, session }: ControlsProps) {
+function SharePanel({
+  controller,
+  session,
+  onClose,
+}: ControlsProps & { onClose: () => void }) {
   const state = useCollaboration();
   const shared = state.status !== 'idle';
 
   return (
     <section className="collaboration-panel" aria-label="디자인 공유">
       <b>함께 화면 편집</b>
+      <button
+        type="button"
+        className="collaboration-panel-close"
+        aria-label="공유창 닫기"
+        onClick={onClose}
+      >
+        ×
+      </button>
       <p>
         공유 링크를 가진 사람은 로그인 없이 화면을 보고 수정할 수 있습니다.
         신뢰하는 사람에게만 링크를 전달해 주세요.

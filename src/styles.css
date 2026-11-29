@@ -2455,6 +2455,11 @@ select {
   font-size: 16px;
   color: #0f172a;
 }
+.collaboration-panel-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
 .collaboration-panel p {
   margin: 12px 0;
   white-space: normal;
