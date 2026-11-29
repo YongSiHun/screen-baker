@@ -31,6 +31,8 @@ export class DesignSession {
   future: string[] = [];
   clipboard = '';
   checkpoint: string | null = null;
+  private interactive = false;
+  onPreview: () => void = () => {};
   notify: () => void;
   constructor(notify: () => void) {
     this.notify = notify;
@@ -53,6 +55,7 @@ export class DesignSession {
     this.future = [];
     this.document = null;
     this.checkpoint = null;
+    this.interactive = false;
     this.clipboard = '';
 
     return result;
@@ -62,14 +65,16 @@ export class DesignSession {
     this.dirtyCache = null;
     this.notify();
   }
-  begin() {
+  begin(interactive = false) {
     this.checkpoint ??= this.document ? serialize(this.document) : null;
+    this.interactive ||= interactive;
   }
   /** 편집 트랜잭션을 마치고 마지막 변경을 전송한다. */
   end() {
+    this.finishInteractive();
+    const before = this.checkpoint;
     this.dirtyCache = null;
     this.onChange(true);
-    const before = this.checkpoint;
     this.checkpoint = null;
 
     if (before) {
@@ -77,6 +82,24 @@ export class DesignSession {
     }
 
     this.notify();
+  }
+  private finishInteractive() {
+    const inactive = !this.interactive;
+
+    if (inactive) {
+      return;
+    }
+
+    this.interactive = false;
+
+    try {
+      this.validate();
+    } catch (error) {
+      const before = this.checkpoint ?? this.original;
+      this.checkpoint = null;
+      this.restore(before);
+      throw error;
+    }
   }
   record(before: string) {
     const changed = this.document && before !== serialize(this.document!);
@@ -114,12 +137,11 @@ export class DesignSession {
       return;
     }
 
-    const before = snapshot ?? serialize(document);
+    const before = this.editSnapshot(document, snapshot);
     this.dirtyCache = null;
 
     try {
-      action(document);
-      this.dirtyCache = this.validate() !== this.original;
+      this.applyEdit(action, document);
     } catch (error) {
       this.restore(before);
       throw error;
@@ -131,8 +153,32 @@ export class DesignSession {
       this.record(before);
     }
 
-    this.notify();
+    this.publishEdit();
     this.onChange(!this.checkpoint);
+  }
+  private applyEdit(action: (document: Document) => void, document: Document) {
+    action(document);
+    const validateImmediately = !this.interactive;
+
+    if (validateImmediately) {
+      this.dirtyCache = this.validate() !== this.original;
+    }
+  }
+  private editSnapshot(document: Document, snapshot?: string) {
+    const transaction = this.interactive ? this.checkpoint : null;
+
+    return snapshot ?? transaction ?? serialize(document);
+  }
+  private publishEdit() {
+    const previewOnly = this.interactive;
+
+    if (previewOnly) {
+      this.onPreview();
+
+      return;
+    }
+
+    this.notify();
   }
   validate() {
     const html = this.document ? serialize(this.document) : '';

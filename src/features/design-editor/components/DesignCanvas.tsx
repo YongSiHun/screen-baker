@@ -83,6 +83,8 @@ export function DesignCanvas({
       frame = requestAnimationFrame(redraw);
     };
 
+    session.onPreview = schedule;
+
     const observer = new MutationObserver(schedule);
     observer.observe(document.documentElement, {
       subtree: true,
@@ -259,6 +261,8 @@ export function DesignCanvas({
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
       finishText();
+      session.onPreview = () => {};
+
       observer.disconnect();
       resize.disconnect();
       unsubscribe();
@@ -289,7 +293,7 @@ export function DesignCanvas({
     const y = event.clientY;
     const current = useDesign.getState();
     iframe.current?.style.setProperty('pointer-events', 'none');
-    session.begin();
+    session.begin(true);
     const move = (next: PointerEvent) => {
       const delta = localDelta(
         element,
@@ -591,6 +595,7 @@ function startDrag(
   const positioned = ['absolute', 'fixed', 'relative', 'sticky'].includes(
     document.defaultView!.getComputedStyle(element).position,
   );
+  const reorder = !positioned && canReorder(element);
   let lastX = event.clientX;
   let lastY = event.clientY;
   let moved = false;
@@ -615,11 +620,14 @@ function startDrag(
     const starting = !moved;
 
     if (starting) {
-      session.begin();
+      session.begin(true);
+      prepareDrag(session, ids, !positioned && !reorder);
       moved = true;
     }
 
-    if (positioned) {
+    const moveFreely = !reorder;
+
+    if (moveFreely) {
       const delta = localDelta(
         element,
         next.clientX - lastX,
@@ -628,7 +636,7 @@ function startDrag(
       movePosition(session, ids, delta.x, delta.y, useDesign.getState());
     }
 
-    const inFlow = !positioned;
+    const inFlow = reorder;
 
     if (inFlow) {
       dropFlow(
@@ -680,6 +688,35 @@ function startDrag(
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', up, { once: true });
   document.addEventListener('pointercancel', up, { once: true });
+}
+
+function prepareDrag(
+  session: DesignSession,
+  ids: string[],
+  needsPosition: boolean,
+) {
+  if (needsPosition) {
+    session.edit((document) => {
+      applyStyle(document, ids, 'position', 'relative', {
+        ...useDesign.getState(),
+        scope: 'element',
+      });
+    });
+  }
+}
+
+function canReorder(element: HTMLElement) {
+  const parent = element.parentElement;
+  const cannotReorder = !parent || parent.children.length < 2;
+
+  if (cannotReorder) {
+    return false;
+  }
+
+  const display =
+    element.ownerDocument.defaultView!.getComputedStyle(parent).display;
+
+  return /flex|grid/.test(display);
 }
 
 function modifier(event: MouseEvent) {

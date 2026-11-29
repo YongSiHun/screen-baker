@@ -1,4 +1,3 @@
-import { serialize } from './document';
 import type { DesignSession } from './session';
 
 /** Edit the rendered text, excluding temporary editor attributes from history. */
@@ -15,9 +14,21 @@ export function editInlineText(element: HTMLElement, session: DesignSession) {
 
   const original = [...element.childNodes].map((node) => node.cloneNode(true));
   const previous = element.getAttribute('contenteditable');
-  let snapshot = serialize(element.ownerDocument);
   let finished = false;
-  session.begin();
+  const document = element.ownerDocument;
+  const view = document.defaultView as Window & typeof globalThis;
+  const sheet = new view.CSSStyleSheet();
+  sheet.replaceSync(`
+    [data-sb-text-edit], [data-sb-text-edit] * {
+      caret-color: #2563eb !important;
+      cursor: text !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
+    }
+  `);
+  // Constructed sheets stay out of history, exports and collaboration snapshots.
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  session.begin(true);
   const clean = () => {
     element.removeAttribute('contenteditable');
     element.removeAttribute('data-sb-text-edit');
@@ -31,13 +42,10 @@ export function editInlineText(element: HTMLElement, session: DesignSession) {
 
       return;
     }
-
-    snapshot = serialize(element.ownerDocument);
   };
 
   const input = () => {
-    session.edit(() => {}, snapshot);
-    snapshot = serialize(element.ownerDocument);
+    session.edit(() => {});
   };
 
   const finish = () => {
@@ -46,6 +54,9 @@ export function editInlineText(element: HTMLElement, session: DesignSession) {
     }
 
     finished = true;
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (current) => current !== sheet,
+    );
     clean();
     element.removeEventListener('beforeinput', beforeInput);
     element.removeEventListener('input', input);
@@ -85,7 +96,8 @@ export function editInlineText(element: HTMLElement, session: DesignSession) {
   element.addEventListener('input', input);
   element.addEventListener('keydown', keydown);
   element.addEventListener('blur', finish);
-  element.focus();
+  view.focus();
+  element.focus({ preventScroll: true });
   const selection = element.ownerDocument.getSelection();
   const range = element.ownerDocument.createRange();
   range.selectNodeContents(element);
