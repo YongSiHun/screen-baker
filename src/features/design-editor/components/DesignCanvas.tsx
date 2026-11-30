@@ -22,6 +22,7 @@ import {
   directText,
 } from '../services/document';
 import { localDelta } from '../services/movement';
+import { useCanvasCenter } from '../hooks/useCanvasCenter';
 import { DesignContextMenu } from './DesignContextMenu';
 import { handleShortcut, typingTarget } from '../hooks/useDesignShortcuts';
 import { editInlineText } from '../services/inlineText';
@@ -61,6 +62,12 @@ function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
   );
   const stage = useRef<HTMLDivElement>(null);
   const iframe = useRef<HTMLIFrameElement>(null);
+  useCanvasCenter(
+    stage,
+    source,
+    state.width * state.zoom,
+    state.height * state.zoom,
+  );
   const [document, setDocument] = useState<Document | null>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [hover, setHover] = useState<Box | null>(null);
@@ -407,7 +414,8 @@ function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
       ref={stage}
       aria-label="디자인 편집 화면"
       onPointerDown={(event) => {
-        const panWorkspace = space && event.button === 0;
+        const panWorkspace =
+          (space && event.button === 0) || event.button === 1;
 
         if (panWorkspace) {
           startPan(event.nativeEvent, window.document, stage.current);
@@ -415,7 +423,9 @@ function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
           return;
         }
 
-        const clickedWorkspace = event.target === event.currentTarget;
+        const clickedWorkspace =
+          event.target === event.currentTarget ||
+          (event.target as Element).classList.contains('canvas-workspace');
 
         if (clickedWorkspace) {
           state.select([]);
@@ -432,48 +442,53 @@ function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
         }
       }}
     >
-      <div className="canvas-size">
-        {state.width} × {state.height} · {Math.round(state.zoom * 100)}%{' '}
-        {state.preview && '· 미리보기'}
-      </div>
-      <div
-        className="canvas-footprint"
-        style={{
-          width: state.width * state.zoom,
-          height: state.height * state.zoom,
-        }}
-      >
+      <div className="canvas-workspace">
         <div
-          className="canvas-document"
+          className="canvas-footprint"
           style={{
-            width: state.width,
-            height: state.height,
-            transform: `scale(${state.zoom})`,
+            width: state.width * state.zoom,
+            height: state.height * state.zoom,
           }}
         >
-          <iframe
-            ref={iframe}
-            title="업로드한 HTML 디자인"
-            sandbox="allow-same-origin"
-            srcDoc={source}
-            style={{ width: state.width, height: state.height }}
-            onLoad={() => {
-              const document = iframe.current?.contentDocument;
-
-              if (document) {
-                session.attach(document);
-                setDocument(document);
-                redraw();
-              }
+          <div className="canvas-size">
+            {state.width} × {state.height} · {Math.round(state.zoom * 100)}%{' '}
+            {state.preview && '· 미리보기'}
+          </div>
+          <div
+            className="canvas-document"
+            style={{
+              width: state.width,
+              height: state.height,
+              transform: `scale(${state.zoom})`,
             }}
-          />
-          <CollaborationOverlay session={session} controller={collaboration} />
-          <CanvasOverlays
-            boxes={boxes}
-            hover={hover}
-            resizeStart={resizeStart}
-            session={session}
-          />
+          >
+            <iframe
+              ref={iframe}
+              title="업로드한 HTML 디자인"
+              sandbox="allow-same-origin"
+              srcDoc={source}
+              style={{ width: state.width, height: state.height }}
+              onLoad={() => {
+                const document = iframe.current?.contentDocument;
+
+                if (document) {
+                  session.attach(document);
+                  setDocument(document);
+                  redraw();
+                }
+              }}
+            />
+            <CollaborationOverlay
+              session={session}
+              controller={collaboration}
+            />
+            <CanvasOverlays
+              boxes={boxes}
+              hover={hover}
+              resizeStart={resizeStart}
+              session={session}
+            />
+          </div>
         </div>
       </div>
       {menu && !state.preview && (

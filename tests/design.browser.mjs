@@ -777,3 +777,20 @@ it('keeps help controls sized and attached throughout the inspector at every pan
     }
   }
 });
+
+it('centers the HTML viewport between the side panels', async () => {
+  await run(
+    `const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');useDesign.getState().update({zoom:0.5});`,
+  );
+  await wait(100);
+  const result = await run(
+    `const s=document.querySelector('.design-stage'),r=s.getBoundingClientRect(),f=s.querySelector('iframe').getBoundingClientRect();return {dx:Math.abs(f.left+f.width/2-r.left-s.clientWidth/2),dy:Math.abs(f.top+f.height/2-r.top-s.clientHeight/2)};`,
+  );
+  assert.ok(result.dx <= 1 && result.dy <= 1, JSON.stringify(result));
+  const shot = await b.send('Page.captureScreenshot', { format: 'png' });
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile(
+    new URL('../.verification/canvas-centered.png', import.meta.url),
+    Buffer.from(shot.data, 'base64'),
+  );
+});

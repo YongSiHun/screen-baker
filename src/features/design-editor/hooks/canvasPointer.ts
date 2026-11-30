@@ -1,6 +1,5 @@
 import { canMoveElement } from '../services/selectability';
 import { useDesign } from '../stores/useDesign';
-import { visibleDragDelta } from '../services/dragBounds';
 import { elementById } from '../services/document';
 import {
   dropFlow,
@@ -55,6 +54,14 @@ export function startPan(
   }
 
   event.preventDefault();
+  const target = event.target as Element;
+  const capture =
+    event.isTrusted && target.hasPointerCapture(event.pointerId) === false;
+
+  if (capture) {
+    target.setPointerCapture(event.pointerId);
+  }
+
   const x = event.screenX;
   const y = event.screenY;
   const left = stage.scrollLeft;
@@ -126,12 +133,12 @@ export function startDrag(
     const moveFreely = !reorder;
 
     if (moveFreely) {
-      const visible = visibleDragDelta(
+      const delta = localDelta(
         element,
         next.clientX - lastX,
         next.clientY - lastY,
+        false,
       );
-      const delta = localDelta(element, visible.x, visible.y, false);
       movePosition(session, ids, delta.x, delta.y, useDesign.getState());
     }
 

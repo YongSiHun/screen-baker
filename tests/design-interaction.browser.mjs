@@ -405,7 +405,7 @@ it('moves right-anchored elements without stretching them and retains SVG paint 
   });
 });
 
-it('keeps dragged content reachable inside a clipping container', async () => {
+it('allows movement beyond a clipping container and restores it with undo', async () => {
   await installMovementFixture(
     '<div id="clip" style="position:relative;overflow:hidden;width:240px;height:140px"><div id="clipped" style="width:100px;height:60px;background:#ddd"></div></div>',
   );
@@ -414,11 +414,13 @@ it('keeps dragged content reachable inside a clipping container', async () => {
   const result = await run(
     `const d=session.document,r=d.querySelector('#clipped').getBoundingClientRect(),p=d.querySelector('#clip').getBoundingClientRect();return {visibleX:Math.min(r.right,p.right)-Math.max(r.left,p.left),visibleY:Math.min(r.bottom,p.bottom)-Math.max(r.top,p.top),exists:!!d.querySelector('#clipped')};`,
   );
-  assert.ok(
-    result.visibleX >= 15.9 && result.visibleY >= 15.9,
-    JSON.stringify(result),
-  );
+  assert.ok(result.visibleX < 0 && result.visibleY < 0, JSON.stringify(result));
   assert.equal(result.exists, true);
+  await run('session.undo()');
+  const restored = await run(
+    `const r=session.document.querySelector('#clipped').getBoundingClientRect(),p=session.document.querySelector('#clip').getBoundingClientRect();return r.left>=p.left&&r.right<=p.right&&r.top>=p.top&&r.bottom<=p.bottom;`,
+  );
+  assert.equal(restored, true);
 });
 
 it('moves inline text without dropping its nested markup', async () => {
@@ -451,4 +453,95 @@ it('retains percentage translations across repeated moves', async () => {
     `const {movePosition}=await import('/src/features/design-editor/services/movement.ts');const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');const e=session.document.querySelector('#percent-move'),before=e.getBoundingClientRect(),ids=[e.getAttribute('data-sb-node')];movePosition(session,ids,20,10,useDesign.getState());movePosition(session,ids,20,10,useDesign.getState());const after=e.getBoundingClientRect();return {dx:after.x-before.x,dy:after.y-before.y};`,
   );
   assert.deepEqual(result, { dx: 40, dy: 20 });
+});
+
+async function centeredCanvas() {
+  return run(
+    `const s=document.querySelector('.design-stage'),f=document.querySelector('iframe'),r=s.getBoundingClientRect(),d=f.getBoundingClientRect();return {dx:Math.abs(d.left+d.width/2-r.left-s.clientWidth/2),dy:Math.abs(d.top+d.height/2-r.top-s.clientHeight/2),left:s.scrollLeft,top:s.scrollTop,right:s.scrollWidth-s.clientWidth-s.scrollLeft,bottom:s.scrollHeight-s.clientHeight-s.scrollTop};`,
+  );
+}
+
+it('centers the document after zoom and keeps panning room on every side', async () => {
+  await run(
+    `const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');useDesign.getState().update({zoom:0.5});`,
+  );
+  await until(
+    `Math.abs(document.querySelector('iframe').getBoundingClientRect().width-720)<1`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const result = await centeredCanvas();
+  assert.ok(result.dx <= 1 && result.dy <= 1, JSON.stringify(result));
+  assert.ok(
+    result.left > 500 &&
+      result.right > 500 &&
+      result.top > 500 &&
+      result.bottom > 500,
+    JSON.stringify(result),
+  );
+});
+
+it('pans across the gray workspace with the middle mouse button and Space', async () => {
+  for (const middle of [true, false]) {
+    const start = await run(
+      `const r=document.querySelector('.design-stage').getBoundingClientRect();return {x:r.left+40,y:r.top+40};`,
+    );
+    const before = await run(
+      `const r=document.querySelector('iframe').getBoundingClientRect();return {x:r.x,y:r.y};`,
+    );
+    const button = middle ? 'middle' : 'left',
+      buttons = middle ? 4 : 1;
+
+    const useSpace = !middle;
+
+    if (useSpace) {
+      await b.send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key: ' ',
+        code: 'Space',
+        windowsVirtualKeyCode: 32,
+      });
+    }
+
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...start });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      ...start,
+      button,
+      buttons,
+      clickCount: 1,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: start.x + 80,
+      y: start.y + 60,
+      button,
+      buttons,
+    });
+    await b.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: start.x + 80,
+      y: start.y + 60,
+      button,
+      buttons: 0,
+      clickCount: 1,
+    });
+
+    if (useSpace) {
+      await b.send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key: ' ',
+        code: 'Space',
+        windowsVirtualKeyCode: 32,
+      });
+    }
+
+    const after = await run(
+      `const r=document.querySelector('iframe').getBoundingClientRect();return {x:r.x,y:r.y};`,
+    );
+    assert.ok(
+      Math.abs(after.x - before.x - 80) < 1,
+      JSON.stringify({ middle, before, after }),
+    );
+    assert.ok(Math.abs(after.y - before.y - 60) < 1);
+  }
 });
