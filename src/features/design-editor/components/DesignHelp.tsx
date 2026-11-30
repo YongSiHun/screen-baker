@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { designHelp } from '../constants/help';
 
@@ -112,5 +113,35 @@ export function DesignHelp({ topic }: { topic: string }) {
       </button>
       {open && <HelpDialog topic={topic} close={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function HelpLabel({
+  topic,
+  children,
+}: {
+  topic: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className="design-help-label">
+      <span>{children}</span>
+      <DesignHelp topic={topic} />
+    </span>
+  );
+}
+
+export function HelpAction({
+  topic,
+  children,
+}: {
+  topic: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="design-help-action">
+      {children}
+      <DesignHelp topic={topic} />
+    </div>
   );
 }

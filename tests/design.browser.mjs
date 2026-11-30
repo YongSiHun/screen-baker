@@ -722,3 +722,58 @@ it('opens property help with a decoded example and closes it with Escape at desk
     mobile: false,
   });
 });
+
+it('keeps help controls sized and attached throughout the inspector at every panel width', async () => {
+  await run(
+    `const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');const d=document.querySelector('iframe').contentDocument,e=d.querySelector('#relative');e.style.backgroundImage='linear-gradient(90deg, #2563eb, #a78bfa)';useDesign.getState().select([e.getAttribute('data-sb-node')]);useDesign.getState().refresh();`,
+  );
+  await until(`!!document.querySelector('.quick-design')`);
+  const { writeFile } = await import('node:fs/promises');
+
+  for (const width of [250, 300, 480]) {
+    await run(
+      `const p=document.querySelector('.design-inspector');p.style.width='${width}px';p.scrollTop=0;`,
+    );
+    await wait(50);
+
+    for (const section of ['top', 'background']) {
+      const backgroundSection = section === 'background';
+
+      if (backgroundSection) {
+        await run(
+          `const p=document.querySelector('.design-inspector'),s=[...p.querySelectorAll('details')].find(d=>d.querySelector('summary')?.textContent==='배경');s.open=true;`,
+        );
+        await until(`!!document.querySelector('.gradient-editor')`);
+        await run(
+          `const p=document.querySelector('.design-inspector'),s=[...p.querySelectorAll('details')].find(d=>d.querySelector('summary')?.textContent==='배경');p.scrollTop+=s.getBoundingClientRect().top-p.getBoundingClientRect().top;`,
+        );
+      }
+
+      const result = await run(
+        `const p=document.querySelector('.design-inspector');const visible=e=>e.getBoundingClientRect().width>0;const buttons=[...p.querySelectorAll('.design-help-button')].filter(visible);const badSizes=buttons.filter(e=>{const r=e.getBoundingClientRect();return Math.abs(r.width-20)>.1||Math.abs(r.height-20)>.1}).map(e=>e.ariaLabel);const detached=[...p.querySelectorAll('.design-help-action')].filter(visible).filter(e=>{const [a,b]=[...e.children].map(c=>c.getBoundingClientRect());return a.right>b.left||Math.abs((a.top+a.bottom-b.top-b.bottom)/2)>1}).map(e=>e.textContent);return {badSizes,detached,overflow:p.scrollWidth>p.clientWidth};`,
+      );
+      assert.deepEqual(
+        result,
+        { badSizes: [], detached: [], overflow: false },
+        width + ' ' + section,
+      );
+      await run(
+        `await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));`,
+      );
+      const clip = await run(
+        `const r=document.querySelector('.design-inspector').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1};`,
+      );
+      const shot = await b.send('Page.captureScreenshot', {
+        format: 'png',
+        clip,
+      });
+      await writeFile(
+        new URL(
+          '../.verification/panel-' + width + '-' + section + '.png',
+          import.meta.url,
+        ),
+        Buffer.from(shot.data, 'base64'),
+      );
+    }
+  }
+});

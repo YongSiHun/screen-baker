@@ -1,4 +1,4 @@
-import { DesignHelp } from './DesignHelp';
+import { DesignHelp, HelpLabel, HelpAction } from './DesignHelp';
 import { memo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { OPTIONS, PROPERTY_GROUPS } from '../constants/properties';
@@ -124,8 +124,9 @@ function InspectorView({ session }: { session: DesignSession }) {
       onBlurCapture={() => session.end()}
     >
       <div className="panel-title">
-        <b>디자인 속성</b>
-        <DesignHelp topic="편집 가이드" />
+        <HelpLabel topic="편집 가이드">
+          <b>디자인 속성</b>
+        </HelpLabel>
         <span>
           {elements.length ? `${elements.length}개 선택` : '선택 없음'}
         </span>
@@ -192,7 +193,7 @@ function DocumentVariables({
   return (
     <details>
       <summary>
-        문서 CSS 변수 <DesignHelp topic="문서 CSS 변수" />
+        <HelpLabel topic="문서 CSS 변수">문서 CSS 변수</HelpLabel>
       </summary>
       {variables.length === 0 && (
         <p className="design-hint">
@@ -202,8 +203,7 @@ function DocumentVariables({
       )}
       {variables.map(([name, value]) => (
         <label key={name}>
-          {name}
-          <DesignHelp topic="문서 CSS 변수" />
+          <HelpLabel topic="문서 CSS 변수">{name}</HelpLabel>
           <input
             key={name + value}
             defaultValue={value}
@@ -312,7 +312,7 @@ function ScopeEditor({
   return (
     <div className="inspector-scope">
       <label>
-        수정 범위 <DesignHelp topic="수정 범위" />
+        <HelpLabel topic="수정 범위">수정 범위</HelpLabel>
         <select
           value={state.scope === 'element' ? '' : state.className}
           onChange={(event) =>
@@ -343,8 +343,9 @@ function ScopeEditor({
             state.update({ responsive: event.target.checked })
           }
         />{' '}
-        현재 반응형 구간에만 적용{' '}
-        <DesignHelp topic="현재 반응형 구간에만 적용" />
+        <HelpLabel topic="현재 반응형 구간에만 적용">
+          현재 반응형 구간에만 적용
+        </HelpLabel>
       </label>
       {state.responsive && (
         <p className="design-hint">
@@ -397,7 +398,7 @@ function ComponentProperties({
     <details open>
       <summary>컴포넌트</summary>
       <label>
-        이름 <DesignHelp topic="이름" />
+        <HelpLabel topic="이름">이름</HelpLabel>
         <input
           key={nodeId(element)}
           defaultValue={element.getAttribute('data-sb-name') || ''}
@@ -408,7 +409,7 @@ function ComponentProperties({
         />
       </label>
       <label>
-        텍스트 <DesignHelp topic="텍스트" />
+        <HelpLabel topic="텍스트">텍스트</HelpLabel>
         <textarea
           key={state.selected.join()}
           value={directText(element)}
@@ -418,7 +419,7 @@ function ComponentProperties({
         />
       </label>
       <label>
-        부모 레이어 <DesignHelp topic="부모 레이어" />
+        <HelpLabel topic="부모 레이어">부모 레이어</HelpLabel>
         <select
           value={element.parentElement?.getAttribute('data-sb-node') || ''}
           onChange={(event) =>
@@ -436,41 +437,43 @@ function ComponentProperties({
               ))}
         </select>
       </label>
-      <button
-        onClick={() => {
-          session.free(state.selected, state);
-          state.update({
-            message:
-              '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 이전 배치로 복원 버튼으로 돌아갈 수 있습니다.',
-          });
-        }}
-      >
-        자유 배치로 전환
-      </button>
-      <DesignHelp topic="자유 배치로 전환" />
-      <button
-        disabled={
-          !state.selected.some(
-            (id) =>
-              document &&
-              elementById(document, id)?.hasAttribute('data-sb-free'),
-          )
-        }
-        onClick={() => {
-          session.restoreLayout(state.selected);
-          state.update({ message: '자유 배치 전의 배치로 복원했습니다.' });
-        }}
-      >
-        이전 배치로 복원
-      </button>
-      <DesignHelp topic="이전 배치로 복원" />
+      <HelpAction topic="자유 배치로 전환">
+        <button
+          onClick={() => {
+            session.free(state.selected, state);
+            state.update({
+              message:
+                '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 이전 배치로 복원 버튼으로 돌아갈 수 있습니다.',
+            });
+          }}
+        >
+          자유 배치로 전환
+        </button>
+      </HelpAction>
+      <HelpAction topic="이전 배치로 복원">
+        <button
+          disabled={
+            !state.selected.some(
+              (id) =>
+                document &&
+                elementById(document, id)?.hasAttribute('data-sb-free'),
+            )
+          }
+          onClick={() => {
+            session.restoreLayout(state.selected);
+            state.update({ message: '자유 배치 전의 배치로 복원했습니다.' });
+          }}
+        >
+          이전 배치로 복원
+        </button>
+      </HelpAction>
       <p className="design-hint">
         자유 배치는 문서 흐름에서 분리됩니다. 반응형 화면도 확인하세요.
       </p>
       {element.localName === 'img' && (
         <>
           <label className="design-file-button">
-            이미지 교체 <DesignHelp topic="이미지 교체" />
+            <HelpLabel topic="이미지 교체">이미지 교체</HelpLabel>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
@@ -490,12 +493,14 @@ function ComponentProperties({
                 )
               }
             />{' '}
-            이미지 원본 비율 유지 <DesignHelp topic="이미지 원본 비율 유지" />
+            <HelpLabel topic="이미지 원본 비율 유지">
+              이미지 원본 비율 유지
+            </HelpLabel>
           </label>
         </>
       )}
       <label className="design-file-button">
-        배경 이미지 업로드 <DesignHelp topic="배경 이미지 업로드" />
+        <HelpLabel topic="배경 이미지 업로드">배경 이미지 업로드</HelpLabel>
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/avif"

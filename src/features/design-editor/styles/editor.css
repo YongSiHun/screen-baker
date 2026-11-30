@@ -282,6 +282,7 @@
   flex-direction: column;
 }
 .design-inspector {
+  container-type: inline-size;
   width: 300px;
   min-width: 250px;
   max-width: 480px;
@@ -290,7 +291,9 @@
 }
 .panel-title {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 17px 16px;
   border-bottom: 1px solid #f1f5f9;
 }
@@ -526,7 +529,7 @@
 .style-input > button {
   padding: 4px !important;
 }
-.color-field > div:not(.color-swatches) {
+.color-field > .color-inputs {
   display: flex;
   gap: 5px;
   margin-top: 5px;
@@ -557,21 +560,34 @@
   border-radius: 4px;
 }
 .gradient-stop {
-  display: flex;
-  align-items: start;
-  gap: 4px;
-  margin: 8px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 8px 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
 }
 .gradient-stop .color-field {
   min-width: 0;
+  grid-column: 1 / -1;
+}
+.gradient-stop .gradient-position {
+  margin: 0;
+  min-width: 0;
+}
+.gradient-stop > .design-help-action {
+  align-self: end;
+}
+.gradient-stop .design-help-action > button:first-child {
+  white-space: nowrap;
+}
+.color-inputs > input:not([type='color']) {
   flex: 1;
+  min-width: 0;
 }
-.gradient-stop > input {
-  width: 45px !important;
-  margin-top: 5px;
-}
-.gradient-stop > button {
-  margin-top: 5px;
+.gradient-editor > label {
+  margin: 12px 0;
 }
 .design-empty-hint {
   color: #64748b;
@@ -969,14 +985,15 @@
   margin-bottom: 8px;
 }
 .quick-buttons {
-  display: flex;
-  gap: 6px;
-  margin: 8px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
 }
-.quick-buttons button,
-.quick-buttons select {
-  flex: 1;
-  min-width: 0;
+.quick-buttons > .design-help-action:last-child:nth-child(3) {
+  grid-column: 1 / -1;
+}
+.quick-buttons .design-help-action > :first-child {
   font-size: var(--text-caption);
 }
 .design-editor button[aria-pressed='true'] {
@@ -1042,24 +1059,86 @@
 }
 
 .design-help-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  max-width: 100%;
+  gap: 4px;
+  vertical-align: middle;
+  line-height: 20px;
 }
-.design-help-button {
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  padding: 0 !important;
+.design-help-label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.design-help-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.design-help-action > :first-child {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  word-break: keep-all;
+}
+.design-help-action > select {
+  height: 32px;
+}
+.design-inspector details > .design-help-action {
+  margin: 8px 0;
+}
+.design-editor button.design-help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  width: 20px;
+  min-width: 20px;
+  max-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
   border: 1px solid #cbd5e1;
   border-radius: 50%;
-  background: #fff;
-  color: #2563eb;
-  font-size: var(--text-control);
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1;
   cursor: pointer;
 }
+.design-inspector .design-help-label > label {
+  margin: 0;
+  line-height: 20px;
+}
+.design-inspector label:has(> input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.design-inspector label > .design-help-label {
+  display: flex;
+}
+.design-file-button > .design-help-label {
+  justify-content: center;
+}
+.panel-title > .design-help-label {
+  color: #0f172a;
+  font-size: var(--text-body);
+}
+.design-inspector summary > .design-help-label {
+  font-size: inherit;
+}
+
+@container (max-width: 280px) {
+  .quick-buttons[aria-label='스타일 복사와 붙여넣기'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .design-help-button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
@@ -1125,11 +1204,4 @@
 
 .design-help-label label {
   color: #64748b;
-  margin-bottom: 4px;
-}
-.gradient-stop {
-  flex-wrap: wrap;
-}
-.gradient-stop .color-field {
-  flex-basis: 100%;
 }

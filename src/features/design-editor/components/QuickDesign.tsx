@@ -1,4 +1,4 @@
-import { DesignHelp } from './DesignHelp';
+import { HelpLabel, HelpAction } from './DesignHelp';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../stores/useDesign';
 import type { DesignSession } from '../services/session';
@@ -69,59 +69,62 @@ export function QuickDesign({
             role="group"
             aria-label="자동 배치 방향"
           >
-            <button
-              aria-pressed={elements.every(
-                (item) =>
-                  item.ownerDocument.defaultView!.getComputedStyle(item)
-                    .display === 'flex' &&
-                  item.ownerDocument.defaultView!.getComputedStyle(item)
-                    .flexDirection === 'row',
-              )}
-              onClick={() =>
-                apply({ display: 'flex', 'flex-direction': 'row' })
-              }
-            >
-              가로 →
-            </button>
-            <DesignHelp topic="가로 →" />
-            <button
-              aria-pressed={elements.every(
-                (item) =>
-                  item.ownerDocument.defaultView!.getComputedStyle(item)
-                    .display === 'flex' &&
-                  item.ownerDocument.defaultView!.getComputedStyle(item)
-                    .flexDirection === 'column',
-              )}
-              onClick={() =>
-                apply({ display: 'flex', 'flex-direction': 'column' })
-              }
-            >
-              세로 ↓
-            </button>
-            <DesignHelp topic="세로 ↓" />
-            <DesignHelp topic="격자 열 수" />
-            <select
-              aria-label="격자 열 수"
-              value=""
-              onChange={(event) =>
-                apply({
-                  display: 'grid',
-                  'grid-template-columns':
-                    'repeat(' + event.target.value + ', minmax(0, 1fr))',
-                })
-              }
-            >
-              <option value="" disabled>
-                격자 배치
-              </option>
-              <option value="2">2열 격자</option>
-              <option value="3">3열 격자</option>
-              <option value="4">4열 격자</option>
-            </select>
+            <HelpAction topic="가로 →">
+              <button
+                aria-pressed={elements.every(
+                  (item) =>
+                    item.ownerDocument.defaultView!.getComputedStyle(item)
+                      .display === 'flex' &&
+                    item.ownerDocument.defaultView!.getComputedStyle(item)
+                      .flexDirection === 'row',
+                )}
+                onClick={() =>
+                  apply({ display: 'flex', 'flex-direction': 'row' })
+                }
+              >
+                가로 →
+              </button>
+            </HelpAction>
+            <HelpAction topic="세로 ↓">
+              <button
+                aria-pressed={elements.every(
+                  (item) =>
+                    item.ownerDocument.defaultView!.getComputedStyle(item)
+                      .display === 'flex' &&
+                    item.ownerDocument.defaultView!.getComputedStyle(item)
+                      .flexDirection === 'column',
+                )}
+                onClick={() =>
+                  apply({ display: 'flex', 'flex-direction': 'column' })
+                }
+              >
+                세로 ↓
+              </button>
+            </HelpAction>
+            <HelpAction topic="격자 열 수">
+              <select
+                aria-label="격자 열 수"
+                value=""
+                onChange={(event) =>
+                  apply({
+                    display: 'grid',
+                    'grid-template-columns':
+                      'repeat(' + event.target.value + ', minmax(0, 1fr))',
+                  })
+                }
+              >
+                <option value="" disabled>
+                  격자 배치
+                </option>
+                <option value="2">2열 격자</option>
+                <option value="3">3열 격자</option>
+                <option value="4">4열 격자</option>
+              </select>
+            </HelpAction>
           </div>
           <div className="quick-fields">
             <label>
-              요소 간격 <DesignHelp topic="gap" />
+              <HelpLabel topic="gap">요소 간격</HelpLabel>
               <input
                 key={state.selected.join() + common('gap')}
                 aria-label="자동 배치 요소 간격"
@@ -140,7 +143,7 @@ export function QuickDesign({
               />
             </label>
             <label>
-              안쪽 여백 <DesignHelp topic="padding" />
+              <HelpLabel topic="padding">안쪽 여백</HelpLabel>
               <input
                 key={state.selected.join() + common('padding')}
                 aria-label="자동 배치 안쪽 여백"
@@ -164,7 +167,7 @@ export function QuickDesign({
           {(flex || computed.display === 'grid') && (
             <div className="quick-fields">
               <label>
-                진행 방향 정렬 <DesignHelp topic="justify-content" />
+                <HelpLabel topic="justify-content">진행 방향 정렬</HelpLabel>
                 <select
                   aria-label="진행 방향 정렬"
                   value={common('justify-content')}
@@ -185,7 +188,7 @@ export function QuickDesign({
                 </select>
               </label>
               <label>
-                교차 방향 정렬 <DesignHelp topic="align-items" />
+                <HelpLabel topic="align-items">교차 방향 정렬</HelpLabel>
                 <select
                   aria-label="교차 방향 정렬"
                   value={common('align-items')}
@@ -215,56 +218,60 @@ export function QuickDesign({
         role="group"
         aria-label="선택 요소 크기 맞춤"
       >
-        <button
-          disabled={elements.length < 2}
-          title="첫 번째 선택 요소의 실제 너비에 맞춥니다."
-          onClick={() =>
-            perform(() => matchSize(session, state.selected, 'width', state))
-          }
-        >
-          너비 맞춤
-        </button>
-        <DesignHelp topic="너비 맞춤" />
-        <button
-          disabled={elements.length < 2}
-          title="첫 번째 선택 요소의 실제 높이에 맞춥니다."
-          onClick={() =>
-            perform(() => matchSize(session, state.selected, 'height', state))
-          }
-        >
-          높이 맞춤
-        </button>
-        <DesignHelp topic="높이 맞춤" />
+        <HelpAction topic="너비 맞춤">
+          <button
+            disabled={elements.length < 2}
+            title="첫 번째 선택 요소의 실제 너비에 맞춥니다."
+            onClick={() =>
+              perform(() => matchSize(session, state.selected, 'width', state))
+            }
+          >
+            너비 맞춤
+          </button>
+        </HelpAction>
+        <HelpAction topic="높이 맞춤">
+          <button
+            disabled={elements.length < 2}
+            title="첫 번째 선택 요소의 실제 높이에 맞춥니다."
+            onClick={() =>
+              perform(() => matchSize(session, state.selected, 'height', state))
+            }
+          >
+            높이 맞춤
+          </button>
+        </HelpAction>
       </div>
       <div
         className="quick-buttons"
         role="group"
         aria-label="스타일 복사와 붙여넣기"
       >
-        <button
-          disabled={elements.length !== 1}
-          title="색상·글꼴·테두리·효과를 복사합니다."
-          onClick={() => {
-            setAppearance(copyAppearance(element));
-            state.update({
-              message: '스타일을 복사했습니다. 적용할 요소를 선택하세요.',
-            });
-          }}
-        >
-          스타일 복사
-        </button>
-        <DesignHelp topic="스타일 복사" />
-        <button
-          disabled={!appearance}
-          onClick={() => {
-            if (appearance) {
-              apply(appearance);
-            }
-          }}
-        >
-          스타일 붙여넣기
-        </button>
-        <DesignHelp topic="스타일 붙여넣기" />
+        <HelpAction topic="스타일 복사">
+          <button
+            disabled={elements.length !== 1}
+            title="색상·글꼴·테두리·효과를 복사합니다."
+            onClick={() => {
+              setAppearance(copyAppearance(element));
+              state.update({
+                message: '스타일을 복사했습니다. 적용할 요소를 선택하세요.',
+              });
+            }}
+          >
+            스타일 복사
+          </button>
+        </HelpAction>
+        <HelpAction topic="스타일 붙여넣기">
+          <button
+            disabled={!appearance}
+            onClick={() => {
+              if (appearance) {
+                apply(appearance);
+              }
+            }}
+          >
+            스타일 붙여넣기
+          </button>
+        </HelpAction>
       </div>
     </section>
   );
