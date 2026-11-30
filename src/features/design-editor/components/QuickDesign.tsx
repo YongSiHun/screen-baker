@@ -1,3 +1,4 @@
+import { DesignHelp } from './DesignHelp';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../stores/useDesign';
 import type { DesignSession } from '../services/session';
@@ -82,6 +83,7 @@ export function QuickDesign({
             >
               가로 →
             </button>
+            <DesignHelp topic="가로 →" />
             <button
               aria-pressed={elements.every(
                 (item) =>
@@ -96,6 +98,8 @@ export function QuickDesign({
             >
               세로 ↓
             </button>
+            <DesignHelp topic="세로 ↓" />
+            <DesignHelp topic="격자 열 수" />
             <select
               aria-label="격자 열 수"
               value=""
@@ -117,7 +121,7 @@ export function QuickDesign({
           </div>
           <div className="quick-fields">
             <label>
-              요소 간격
+              요소 간격 <DesignHelp topic="gap" />
               <input
                 key={state.selected.join() + common('gap')}
                 aria-label="자동 배치 요소 간격"
@@ -136,7 +140,7 @@ export function QuickDesign({
               />
             </label>
             <label>
-              안쪽 여백
+              안쪽 여백 <DesignHelp topic="padding" />
               <input
                 key={state.selected.join() + common('padding')}
                 aria-label="자동 배치 안쪽 여백"
@@ -160,7 +164,7 @@ export function QuickDesign({
           {(flex || computed.display === 'grid') && (
             <div className="quick-fields">
               <label>
-                진행 방향 정렬
+                진행 방향 정렬 <DesignHelp topic="justify-content" />
                 <select
                   aria-label="진행 방향 정렬"
                   value={common('justify-content')}
@@ -181,7 +185,7 @@ export function QuickDesign({
                 </select>
               </label>
               <label>
-                교차 방향 정렬
+                교차 방향 정렬 <DesignHelp topic="align-items" />
                 <select
                   aria-label="교차 방향 정렬"
                   value={common('align-items')}
@@ -220,6 +224,7 @@ export function QuickDesign({
         >
           너비 맞춤
         </button>
+        <DesignHelp topic="너비 맞춤" />
         <button
           disabled={elements.length < 2}
           title="첫 번째 선택 요소의 실제 높이에 맞춥니다."
@@ -229,6 +234,7 @@ export function QuickDesign({
         >
           높이 맞춤
         </button>
+        <DesignHelp topic="높이 맞춤" />
       </div>
       <div
         className="quick-buttons"
@@ -247,6 +253,7 @@ export function QuickDesign({
         >
           스타일 복사
         </button>
+        <DesignHelp topic="스타일 복사" />
         <button
           disabled={!appearance}
           onClick={() => {
@@ -257,6 +264,7 @@ export function QuickDesign({
         >
           스타일 붙여넣기
         </button>
+        <DesignHelp topic="스타일 붙여넣기" />
       </div>
     </section>
   );

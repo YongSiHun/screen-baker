@@ -1,4 +1,5 @@
 import { updateVariable } from './properties';
+import { isDesignElement } from './selectability';
 import {
   applyStyle,
   cloneNodes,
@@ -315,7 +316,10 @@ export class DesignSession {
   }
   selectAll() {
     return this.document
-      ? [...this.document.body.children].map(nodeId).filter(Boolean)
+      ? [...this.document.body.children]
+          .filter(isDesignElement)
+          .map(nodeId)
+          .filter(Boolean)
       : [];
   }
   group(ids: string[]) {

@@ -1,12 +1,140 @@
+import { canMoveElement, needsTranslation } from './selectability';
 import { applyStyle, elementById, nodeId, topElements } from './document';
 import type { EditScope } from './document';
 import type { DesignSession } from './session';
+
+export function prepareMovement(
+  session: DesignSession,
+  ids: string[],
+  scope: EditScope,
+) {
+  session.edit((document) =>
+    topElements(document, ids)
+      .filter(canMoveElement)
+      .forEach((element) => prepareElement(document, element, scope)),
+  );
+}
+
+function prepareElement(
+  document: Document,
+  element: HTMLElement,
+  scope: EditScope,
+) {
+  const computed = document.defaultView!.getComputedStyle(element);
+  const introducesTranslation =
+    needsTranslation(element) && computed.translate === 'none';
+  const staticElement =
+    !svgChild(element) &&
+    (computed.position === 'static' || introducesTranslation);
+
+  if (staticElement) {
+    const snapshots = [element, ...element.querySelectorAll<HTMLElement>('*')]
+      .filter(canMoveElement)
+      .map((child) => {
+        const css = document.defaultView!.getComputedStyle(child);
+
+        return {
+          child,
+          rect: child.getBoundingClientRect(),
+          width: css.width,
+          height: css.height,
+        };
+      });
+    prepareStatic(document, element, scope);
+    snapshots.forEach(({ child, rect, width, height }) => {
+      preserveSize(document, child, rect, width, height, scope);
+      compensateMovement(document, child, rect, scope);
+    });
+  }
+}
+
+function preserveSize(
+  document: Document,
+  element: HTMLElement,
+  before: DOMRect,
+  width: string,
+  height: string,
+  scope: EditScope,
+) {
+  const after = element.getBoundingClientRect();
+  const resized =
+    Math.abs(before.width - after.width) +
+      Math.abs(before.height - after.height) >
+    0.01;
+
+  if (resized) {
+    const individual = { ...scope, scope: 'element' as const };
+    applyStyle(document, [nodeId(element)], 'width', width, individual);
+    applyStyle(document, [nodeId(element)], 'height', height, individual);
+  }
+}
+
+function prepareStatic(
+  document: Document,
+  element: HTMLElement,
+  scope: EditScope,
+) {
+  const individual = { ...scope, scope: 'element' as const };
+  const translated = needsTranslation(element);
+
+  if (translated) {
+    prepareTranslation(document, element, individual);
+
+    return;
+  }
+
+  applyStyle(document, [nodeId(element)], 'position', 'relative', individual);
+  applyStyle(document, [nodeId(element)], 'left', '0px', individual);
+  applyStyle(document, [nodeId(element)], 'top', '0px', individual);
+}
+
+function prepareTranslation(
+  document: Document,
+  element: HTMLElement,
+  scope: EditScope,
+) {
+  const computed = document.defaultView!.getComputedStyle(element);
+  const inline = computed.display === 'inline';
+
+  if (inline) {
+    applyStyle(document, [nodeId(element)], 'display', 'inline-block', scope);
+  }
+
+  applyStyle(
+    document,
+    [nodeId(element)],
+    'translate',
+    computed.translate === 'none' ? '0px 0px' : computed.translate,
+    scope,
+  );
+}
+
+function compensateMovement(
+  document: Document,
+  element: HTMLElement,
+  before: DOMRect,
+  scope: EditScope,
+) {
+  const after = element.getBoundingClientRect();
+  const changed =
+    Math.abs(before.x - after.x) + Math.abs(before.y - after.y) > 0.01;
+
+  if (changed) {
+    const delta = localDelta(
+      element,
+      before.x - after.x,
+      before.y - after.y,
+      false,
+    );
+    moveTranslation(document, element, delta.x, delta.y, scope);
+  }
+}
 
 export function svgChild(element: Element) {
   return element.parentElement?.namespaceURI === 'http://www.w3.org/2000/svg';
 }
 
-function moveSvg(
+function moveTranslation(
   document: Document,
   element: HTMLElement,
   dx: number,
@@ -14,15 +142,37 @@ function moveSvg(
   scope: EditScope,
 ) {
   const computed = document.defaultView!.getComputedStyle(element);
-  const values = computed.translate.split(' ');
-  const [x, y] = values.map((value) => parseFloat(value) || 0);
+  const values = translationParts(computed.translate);
+  const [x = '0px', y = '0px', z] = computed.translate === 'none' ? [] : values;
   applyStyle(
     document,
     [nodeId(element)],
     'translate',
-    `${x + dx}px ${(y || 0) + dy}px`,
+    `calc(${x} + ${dx}px) calc(${y} + ${dy}px)${z ? ' ' + z : ''}`,
     { ...scope, scope: 'element' },
   );
+}
+
+function translationParts(value: string) {
+  const parts: string[] = [];
+  let current = '';
+  let depth = 0;
+  [...value].forEach((character) => {
+    depth += Number(character === '(') - Number(character === ')');
+    const boundary = /\s/.test(character) && depth === 0;
+
+    if (boundary) {
+      parts.push(current);
+      current = '';
+
+      return;
+    }
+
+    current += character;
+  });
+  parts.push(current);
+
+  return parts.filter(Boolean);
 }
 
 export function movePosition(
@@ -34,10 +184,17 @@ export function movePosition(
 ) {
   session.edit((document) =>
     topElements(document, ids).forEach((element) => {
-      const shape = svgChild(element);
+      const movable = canMoveElement(element);
+      const immovable = !movable;
+
+      if (immovable) {
+        return;
+      }
+
+      const shape = svgChild(element) || needsTranslation(element);
 
       if (shape) {
-        moveSvg(document, element, dx, dy, scope);
+        moveTranslation(document, element, dx, dy, scope);
 
         return;
       }

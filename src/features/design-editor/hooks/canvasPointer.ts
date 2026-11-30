@@ -1,8 +1,11 @@
+import { canMoveElement } from '../services/selectability';
 import { useDesign } from '../stores/useDesign';
-import { applyStyle, elementById } from '../services/document';
+import { visibleDragDelta } from '../services/dragBounds';
+import { elementById } from '../services/document';
 import {
   dropFlow,
   movePosition,
+  prepareMovement,
   localDelta,
   svgChild,
 } from '../services/movement';
@@ -81,7 +84,7 @@ export function startDrag(
   onStart: () => void,
 ) {
   const element = elementById(document, ids[0]);
-  const unavailable = !element || element === document.body;
+  const unavailable = !element || !canMoveElement(element);
 
   if (unavailable) {
     return;
@@ -116,19 +119,19 @@ export function startDrag(
     if (starting) {
       onStart();
       session.begin(true);
-      prepareDrag(session, ids, positioned, reorder);
+      prepareDrag(session, ids, reorder);
       moved = true;
     }
 
     const moveFreely = !reorder;
 
     if (moveFreely) {
-      const delta = localDelta(
+      const visible = visibleDragDelta(
         element,
         next.clientX - lastX,
         next.clientY - lastY,
-        false,
       );
+      const delta = localDelta(element, visible.x, visible.y, false);
       movePosition(session, ids, delta.x, delta.y, useDesign.getState());
     }
 
@@ -192,21 +195,11 @@ export function startDrag(
   document.addEventListener('pointercancel', up, { once: true });
 }
 
-function prepareDrag(
-  session: DesignSession,
-  ids: string[],
-  positioned: boolean,
-  reorder: boolean,
-) {
-  const needsPosition = !positioned && !reorder;
+function prepareDrag(session: DesignSession, ids: string[], reorder: boolean) {
+  const moveFreely = !reorder;
 
-  if (needsPosition) {
-    session.edit((document) => {
-      applyStyle(document, ids, 'position', 'relative', {
-        ...useDesign.getState(),
-        scope: 'element',
-      });
-    });
+  if (moveFreely) {
+    prepareMovement(session, ids, useDesign.getState());
   }
 }
 

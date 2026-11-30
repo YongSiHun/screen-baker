@@ -337,3 +337,118 @@ it('moves parent-child selections once and ignores repeated selections and messa
   `);
   assert.deepEqual(result, { dx: 20, dy: 10, changes: 0, measures: 0 });
 });
+
+async function installMovementFixture(markup) {
+  await run(`
+    const {identify}=await import('/src/features/design-editor/services/security.ts');
+    const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');
+    useDesign.getState().select([]);
+    session.edit(d=>{d.body.innerHTML=${JSON.stringify(markup)};identify(d)});
+  `);
+}
+
+it('preserves the geometry of absolute descendants when a static parent starts moving', async () => {
+  await installMovementFixture(
+    '<div id="moving-parent" style="margin:100px 0 0 80px;width:180px;height:100px;background:#ddd"><div id="anchored-child" style="position:absolute;left:20px;right:20px;top:20px;height:30px;background:red"></div></div>',
+  );
+  const before = await run(
+    `const d=session.document;return ['#moving-parent','#anchored-child'].map(s=>{const r=d.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});`,
+  );
+  const start = await run(
+    `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector('#moving-parent').getBoundingClientRect();return {x:v.left+(r.left+8)*.65,y:v.top+(r.top+8)*.65};`,
+  );
+  await drag(start, { x: start.x + 26, y: start.y + 13 });
+  const after = await run(
+    `const d=session.document;return ['#moving-parent','#anchored-child'].map(s=>{const r=d.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});`,
+  );
+
+  for (let i = 0; i < 2; i++) {
+    assert.ok(
+      Math.abs(after[i].x - before[i].x - 40) < 1,
+      JSON.stringify({ before, after }),
+    );
+    assert.ok(Math.abs(after[i].y - before[i].y - 20) < 1);
+    assert.ok(Math.abs(after[i].w - before[i].w) < 1);
+    assert.ok(Math.abs(after[i].h - before[i].h) < 1);
+  }
+
+  await run('session.undo()');
+  const restored = await run(
+    `const r=session.document.querySelector('#anchored-child').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};`,
+  );
+  assert.deepEqual(restored, before[1]);
+});
+
+it('moves right-anchored elements without stretching them and retains SVG paint resources', async () => {
+  await installMovementFixture(
+    '<div style="position:relative;width:300px;height:200px"><div id="anchored" style="position:absolute;left:20px;right:20px;top:20px;height:60px;background:#ddd"></div></div><svg width="120" height="100"><defs><radialGradient id="paint" fx="25%" fy="30%"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></radialGradient></defs><rect id="painted" width="100" height="80" fill="url(#paint)"/></svg>',
+  );
+  const result = await run(`
+    const {movePosition}=await import('/src/features/design-editor/services/movement.ts');
+    const {nodeId,layers}=await import('/src/features/design-editor/services/document.ts');
+    const {parseHtml}=await import('/src/features/design-editor/services/security.ts');
+    const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');
+    const d=session.document,e=d.querySelector('#anchored'),r=e.getBoundingClientRect();
+    movePosition(session,[nodeId(e)],35,15,useDesign.getState());
+    const next=e.getBoundingClientRect();
+    const exported=session.html(),reopened=parseHtml(exported).html;
+    return {dx:next.x-r.x,dy:next.y-r.y,width:next.width-r.width,height:next.height-r.height,resources:d.querySelectorAll('defs,radialGradient,stop').length,listed:layers(d).some(l=>['defs','radialGradient','stop','style'].includes(l.tag)),paint:reopened.includes('fx="25%"')&&reopened.includes('url(#paint)')};
+  `);
+  assert.deepEqual(result, {
+    dx: 35,
+    dy: 15,
+    width: 0,
+    height: 0,
+    resources: 4,
+    listed: false,
+    paint: true,
+  });
+});
+
+it('keeps dragged content reachable inside a clipping container', async () => {
+  await installMovementFixture(
+    '<div id="clip" style="position:relative;overflow:hidden;width:240px;height:140px"><div id="clipped" style="width:100px;height:60px;background:#ddd"></div></div>',
+  );
+  const start = await point('#clipped');
+  await drag(start, { x: start.x + 500, y: start.y + 400 });
+  const result = await run(
+    `const d=session.document,r=d.querySelector('#clipped').getBoundingClientRect(),p=d.querySelector('#clip').getBoundingClientRect();return {visibleX:Math.min(r.right,p.right)-Math.max(r.left,p.left),visibleY:Math.min(r.bottom,p.bottom)-Math.max(r.top,p.top),exists:!!d.querySelector('#clipped')};`,
+  );
+  assert.ok(
+    result.visibleX >= 15.9 && result.visibleY >= 15.9,
+    JSON.stringify(result),
+  );
+  assert.equal(result.exists, true);
+});
+
+it('moves inline text without dropping its nested markup', async () => {
+  await installMovementFixture(
+    '<p><span id="inline-move">Inline <strong>child</strong></span> sibling</p>',
+  );
+  const before = await run(
+    `const r=session.document.querySelector('#inline-move').getBoundingClientRect();return {x:r.x,y:r.y};`,
+  );
+  const start = await run(
+    `const f=document.querySelector('iframe'),v=f.getBoundingClientRect(),r=f.contentDocument.querySelector('#inline-move').getBoundingClientRect();return {x:v.left+(r.left+4)*.65,y:v.top+(r.top+r.height/2)*.65};`,
+  );
+  await drag(start, { x: start.x + 26, y: start.y + 13 });
+  const result = await run(
+    `const e=session.document.querySelector('#inline-move'),r=e.getBoundingClientRect();return {x:r.x,y:r.y,nested:!!e.querySelector('strong')};`,
+  );
+  assert.ok(
+    Math.abs(result.x - before.x - 40) < 1,
+    JSON.stringify({ before, result }),
+  );
+  assert.ok(Math.abs(result.y - before.y - 20) < 1);
+  assert.equal(result.nested, true);
+});
+
+it('retains percentage translations across repeated moves', async () => {
+  await installMovementFixture(
+    '<div id="percent-move" style="position:absolute;width:120px;height:60px;translate:50% 25%;background:#ddd"></div>',
+  );
+  const result = await run(
+    `const {movePosition}=await import('/src/features/design-editor/services/movement.ts');const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');const e=session.document.querySelector('#percent-move'),before=e.getBoundingClientRect(),ids=[e.getAttribute('data-sb-node')];movePosition(session,ids,20,10,useDesign.getState());movePosition(session,ids,20,10,useDesign.getState());const after=e.getBoundingClientRect();return {dx:after.x-before.x,dy:after.y-before.y};`,
+  );
+  assert.deepEqual(result, { dx: 40, dy: 20 });
+});

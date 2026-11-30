@@ -14,7 +14,15 @@ export const PROPERTY_GROUPS: PropertyGroup[] = [
   },
   {
     title: '위치',
-    fields: ['position', 'top', 'right', 'bottom', 'left', 'z-index'],
+    fields: [
+      'position',
+      'top',
+      'right',
+      'bottom',
+      'left',
+      'translate',
+      'z-index',
+    ],
   },
   {
     title: '여백',

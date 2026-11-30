@@ -1,3 +1,4 @@
+import { isDesignElement } from './selectability';
 import { nodeId, selectedElements, cleanTextEditor } from '../data/documentDom';
 export {
   nodeId,
@@ -43,17 +44,16 @@ function depthOf(element: Element) {
 }
 
 export function layers(document: Document): Layer[] {
-  return [
-    document.body,
-    ...document.body.querySelectorAll<HTMLElement>('*'),
-  ].map((element) => ({
-    id: nodeId(element),
-    name: layerName(element),
-    tag: element.localName,
-    depth: depthOf(element),
-    parent: element.parentElement?.getAttribute(NODE_ATTRIBUTE) || null,
-    hidden: element.style?.display === 'none',
-  }));
+  return [document.body, ...document.body.querySelectorAll<HTMLElement>('*')]
+    .filter(isDesignElement)
+    .map((element) => ({
+      id: nodeId(element),
+      name: layerName(element),
+      tag: element.localName,
+      depth: depthOf(element),
+      parent: element.parentElement?.getAttribute(NODE_ATTRIBUTE) || null,
+      hidden: element.style?.display === 'none',
+    }));
 }
 
 /** 협업에서도 동일한 식별자를 유지할 편집 스타일시트를 준비한다. */
@@ -314,6 +314,7 @@ export function topElements(document: Document, ids: string[]) {
   const elements = [...new Set(selectedElements(document, ids))];
   const roots = elements.filter(
     (element) =>
+      isDesignElement(element) &&
       element !== document.body &&
       element !== document.documentElement &&
       !elements.some(

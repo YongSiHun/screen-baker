@@ -1,3 +1,4 @@
+import { isDesignElement } from '../services/selectability';
 import { memo } from 'react';
 import { CanvasOverlays } from './CanvasOverlays';
 import type { Box, CanvasProps } from '../types/canvas';
@@ -37,10 +38,11 @@ function box(element: Element): Box {
 }
 
 function targetElement(event: Event) {
-  return (
-    (event.target as Element | null)?.closest<HTMLElement>('[data-sb-node]') ||
-    null
+  const element = (event.target as Element | null)?.closest<HTMLElement>(
+    '[data-sb-node]',
   );
+
+  return element && isDesignElement(element) ? element : null;
 }
 
 /** 격리된 편집 화면과 협업 오버레이를 연결한다. */

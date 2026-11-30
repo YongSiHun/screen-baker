@@ -351,7 +351,7 @@ describe('real browser HTML design editing', () => {
     );
     await wait(80);
     const point = await b.evaluate(
-      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');const r=el.getBoundingClientRect();const v=f.getBoundingClientRect();return {x:v.left+(r.left+15)*.65,y:v.top+(r.top+15)*.65,left:parseFloat(f.contentWindow.getComputedStyle(el).left)}})()`,
+      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');const r=el.getBoundingClientRect();const v=f.getBoundingClientRect();return {x:v.left+(r.left+15)*.65,y:v.top+(r.top+15)*.65,left:el.getBoundingClientRect().left}})()`,
     );
     await b.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved',
@@ -381,7 +381,7 @@ describe('real browser HTML design editing', () => {
       clickCount: 1,
     });
     const result = await b.evaluate(
-      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');return {left:parseFloat(f.contentWindow.getComputedStyle(el).left),position:f.contentWindow.getComputedStyle(el).position}})()`,
+      `(()=>{const f=document.querySelector('iframe');const el=f.contentDocument.querySelector('#first');return {left:el.getBoundingClientRect().left,position:f.contentWindow.getComputedStyle(el).position}})()`,
     );
     assert.equal(result.position, 'absolute');
     assert.ok(Math.abs(result.left - point.left - 40) < 1);
@@ -669,4 +669,56 @@ it('measures repeated hover on the same component only once', async () => {
     count <= 1,
     'Same-element hover should not measure geometry on every pointer move',
   );
+});
+
+it('opens property help with a decoded example and closes it with Escape at desktop and mobile sizes', async () => {
+  await run(
+    `const {useDesign}=await import('/src/features/design-editor/stores/useDesign.ts');const d=document.querySelector('iframe').contentDocument;useDesign.getState().select([d.querySelector('#relative').getAttribute('data-sb-node')]);`,
+  );
+  await until(`!!document.querySelector('[aria-label="width 도움말"]')`);
+
+  for (const width of [1600, 390]) {
+    await b.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await run(
+      `const button=document.querySelector('[aria-label="width 도움말"]');button.focus();button.click();`,
+    );
+    await until(`!!document.querySelector('dialog[open]')`);
+    const result = await run(
+      `const dialog=document.querySelector('dialog[open]'),img=dialog.querySelector('img');await img.decode();const r=dialog.getBoundingClientRect();return {image:img.naturalWidth>0,visible:r.left>=0&&r.right<=innerWidth,example:dialog.textContent.includes('240px'),description:dialog.textContent.includes('너비')};`,
+    );
+    assert.ok(Object.values(result).every(Boolean), JSON.stringify(result));
+    const screenshot = await b.send('Page.captureScreenshot', {
+      format: 'png',
+    });
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(
+      new URL('../.verification/help-' + width + '.png', import.meta.url),
+      Buffer.from(screenshot.data, 'base64'),
+    );
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    });
+    await b.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Escape',
+      code: 'Escape',
+      windowsVirtualKeyCode: 27,
+    });
+    await until(`!document.querySelector('dialog')`);
+  }
+
+  await b.send('Emulation.setDeviceMetricsOverride', {
+    width: 1600,
+    height: 1000,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
 });

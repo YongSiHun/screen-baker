@@ -9,7 +9,7 @@ export const tags = new Set(
   ),
 );
 export const attributes = new Set(
-  'id class style title role lang dir hidden tabindex width height viewbox preserveaspectratio fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset fill-rule clip-rule d x y x1 y1 x2 y2 cx cy r rx ry points transform opacity fill-opacity stroke-opacity offset stop-color stop-opacity gradientunits gradienttransform patternunits patterntransform clip-path mask filter font-family font-size text-anchor dominant-baseline type value placeholder checked disabled readonly selected multiple min max step rows cols name for alt colspan rowspan scope open start reversed low high optimum maxlength'.split(
+  'id class style title role lang dir hidden tabindex width height viewbox preserveaspectratio color color-interpolation color-interpolation-filters flood-color flood-opacity lighting-color vector-effect paint-order stroke-miterlimit fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset fill-rule clip-rule d x y x1 y1 x2 y2 cx cy r rx ry points transform opacity fill-opacity stroke-opacity offset stop-color stop-opacity gradientunits gradienttransform spreadmethod fx fy fr patternunits patterncontentunits patterntransform clippathunits maskunits maskcontentunits markerwidth markerheight markerunits refx refy orient filterunits primitiveunits stddeviation in in2 result dx dy mode values operator clip-path mask filter font-family font-size text-anchor dominant-baseline type value placeholder checked disabled readonly selected multiple min max step rows cols name for alt colspan rowspan scope open start reversed low high optimum maxlength'.split(
     ' ',
   ),
 );

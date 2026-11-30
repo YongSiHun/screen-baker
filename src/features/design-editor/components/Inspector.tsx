@@ -1,3 +1,4 @@
+import { DesignHelp } from './DesignHelp';
 import { memo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { OPTIONS, PROPERTY_GROUPS } from '../constants/properties';
@@ -72,7 +73,10 @@ function StyleField({
 
   return (
     <div className="style-field">
-      <label htmlFor={'design-' + property}>{property}</label>
+      <div className="design-help-label">
+        <label htmlFor={'design-' + property}>{property}</label>
+        <DesignHelp topic={property} />
+      </div>
       <PropertyInput
         property={property}
         value={value}
@@ -121,10 +125,21 @@ function InspectorView({ session }: { session: DesignSession }) {
     >
       <div className="panel-title">
         <b>디자인 속성</b>
+        <DesignHelp topic="편집 가이드" />
         <span>
           {elements.length ? `${elements.length}개 선택` : '선택 없음'}
         </span>
       </div>
+      <details className="design-inline-guide">
+        <summary>편집 가이드</summary>
+        <p>요소 선택 → 속성 조절 → 드래그로 이동 → 내보내기</p>
+        <p>
+          Ctrl/Cmd+클릭: 다중 선택 · Ctrl/Cmd+Z: 실행 취소
+          <br />
+          Alt+드래그: Flex/Grid 순서·칸 변경
+          <br />각 항목의 ? 버튼에서 설명과 예시를 확인하세요.
+        </p>
+      </details>
       {element ? (
         <>
           <ScopeEditor classes={commonClasses(elements)} session={session} />
@@ -176,7 +191,9 @@ function DocumentVariables({
 
   return (
     <details>
-      <summary>문서 CSS 변수</summary>
+      <summary>
+        문서 CSS 변수 <DesignHelp topic="문서 CSS 변수" />
+      </summary>
       {variables.length === 0 && (
         <p className="design-hint">
           이 문서에는 CSS 변수가 없습니다. 개별 요소의 색상과 크기는 위 속성에서
@@ -186,6 +203,7 @@ function DocumentVariables({
       {variables.map(([name, value]) => (
         <label key={name}>
           {name}
+          <DesignHelp topic="문서 CSS 변수" />
           <input
             key={name + value}
             defaultValue={value}
@@ -294,7 +312,7 @@ function ScopeEditor({
   return (
     <div className="inspector-scope">
       <label>
-        수정 범위
+        수정 범위 <DesignHelp topic="수정 범위" />
         <select
           value={state.scope === 'element' ? '' : state.className}
           onChange={(event) =>
@@ -325,7 +343,8 @@ function ScopeEditor({
             state.update({ responsive: event.target.checked })
           }
         />{' '}
-        현재 반응형 구간에만 적용
+        현재 반응형 구간에만 적용{' '}
+        <DesignHelp topic="현재 반응형 구간에만 적용" />
       </label>
       {state.responsive && (
         <p className="design-hint">
@@ -378,7 +397,7 @@ function ComponentProperties({
     <details open>
       <summary>컴포넌트</summary>
       <label>
-        이름
+        이름 <DesignHelp topic="이름" />
         <input
           key={nodeId(element)}
           defaultValue={element.getAttribute('data-sb-name') || ''}
@@ -389,7 +408,7 @@ function ComponentProperties({
         />
       </label>
       <label>
-        텍스트
+        텍스트 <DesignHelp topic="텍스트" />
         <textarea
           key={state.selected.join()}
           value={directText(element)}
@@ -399,7 +418,7 @@ function ComponentProperties({
         />
       </label>
       <label>
-        부모 레이어
+        부모 레이어 <DesignHelp topic="부모 레이어" />
         <select
           value={element.parentElement?.getAttribute('data-sb-node') || ''}
           onChange={(event) =>
@@ -428,6 +447,7 @@ function ComponentProperties({
       >
         자유 배치로 전환
       </button>
+      <DesignHelp topic="자유 배치로 전환" />
       <button
         disabled={
           !state.selected.some(
@@ -443,13 +463,14 @@ function ComponentProperties({
       >
         이전 배치로 복원
       </button>
+      <DesignHelp topic="이전 배치로 복원" />
       <p className="design-hint">
         자유 배치는 문서 흐름에서 분리됩니다. 반응형 화면도 확인하세요.
       </p>
       {element.localName === 'img' && (
         <>
           <label className="design-file-button">
-            이미지 교체
+            이미지 교체 <DesignHelp topic="이미지 교체" />
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
@@ -469,12 +490,12 @@ function ComponentProperties({
                 )
               }
             />{' '}
-            이미지 원본 비율 유지
+            이미지 원본 비율 유지 <DesignHelp topic="이미지 원본 비율 유지" />
           </label>
         </>
       )}
       <label className="design-file-button">
-        배경 이미지 업로드
+        배경 이미지 업로드 <DesignHelp topic="배경 이미지 업로드" />
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/avif"

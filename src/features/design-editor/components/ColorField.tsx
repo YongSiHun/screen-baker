@@ -1,3 +1,4 @@
+import { DesignHelp } from './DesignHelp';
 import { useEffect, useState } from 'react';
 const recent: string[] = [];
 function colorChannels(value: string) {
@@ -43,6 +44,7 @@ export function ColorField({
 
   return (
     <div className="color-field">
+      <DesignHelp topic="색상 입력" />
       <div>
         <input
           aria-label="색상 선택"
@@ -65,7 +67,7 @@ export function ColorField({
         />
       </div>
       <label>
-        투명도
+        투명도 <DesignHelp topic="색상 투명도" />
         <input
           aria-label="색상 투명도"
           type="range"
