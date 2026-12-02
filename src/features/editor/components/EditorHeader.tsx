@@ -16,7 +16,7 @@ export function EditorHeader({
     <header className="editor-header">
       <Brand />
       <Link className="editor-guide" to="/guide">
-        사용 가이드 ↗
+        사용 가이드
       </Link>
       <label className="preset-select">
         <span className="sr-only">출력 규격</span>
@@ -49,7 +49,7 @@ export function EditorHeader({
           onClick={() => void download('zip')}
           title="현재 기기의 전체 슬라이드를 ZIP으로 다운로드"
         >
-          <Icon name="download" size={17} /> 전체 ZIP
+          <Icon name="download" size={17} /> 전체 ZIP 저장
         </button>
         <button
           className="button secondary small"
@@ -57,7 +57,7 @@ export function EditorHeader({
           onClick={() => void download('png')}
           title="현재 선택한 슬라이드를 PNG로 다운로드"
         >
-          <Icon name="download" size={17} /> 현재 PNG
+          <Icon name="download" size={17} /> 한 장 PNG 저장
         </button>
       </div>
     </header>

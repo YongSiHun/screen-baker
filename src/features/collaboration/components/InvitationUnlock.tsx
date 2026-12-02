@@ -51,6 +51,7 @@ export function InvitationUnlock({
 
   return (
     <dialog
+      className="invitation-dialog"
       ref={dialog}
       aria-labelledby="unlock-title"
       onCancel={(event) => {

@@ -461,11 +461,11 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
     await b.evaluate(
       "document.querySelector('.collaboration-panel').textContent",
     ),
-    /세션이 초기화되고 서버 데이터가 즉시 삭제/,
+    /서버에 저장된 문서가 즉시 삭제/,
   );
   await run(
     b,
-    `Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedInvitation=value}}});[...document.querySelectorAll('.collaboration-panel button')].find(button=>button.textContent==='공유 링크 복사').click();`,
+    `Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.copiedInvitation=value}}});[...document.querySelectorAll('.collaboration-panel button')].find(button=>button.textContent==='초대 링크 복사').click();`,
   );
   await until(b, 'window.copiedInvitation===location.href');
   await run(
@@ -514,11 +514,11 @@ test('creator can stop collaboration and immediately remove the room while keepi
   );
   await until(
     b,
-    "!![...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지')",
+    "!![...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='함께 편집 종료')",
   );
   assert.equal(
     await second.evaluate(
-      "!![...document.querySelectorAll('button')].find(e=>e.textContent==='협업모드 중지')",
+      "!![...document.querySelectorAll('button')].find(e=>e.textContent==='함께 편집 종료')",
     ),
     false,
   );
@@ -577,12 +577,12 @@ test('creator can stop collaboration and immediately remove the room while keepi
   );
   await run(
     b,
-    "window.confirm=()=>false;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지').click();",
+    "window.confirm=()=>false;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='함께 편집 종료').click();",
   );
   assert.match(await b.evaluate('location.href'), /\?room=/);
   await run(
     b,
-    "window.confirm=()=>true;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='협업모드 중지').click();",
+    "window.confirm=()=>true;[...document.querySelectorAll('.collaboration-panel button')].find(e=>e.textContent==='함께 편집 종료').click();",
   );
   await until(b, "!new URL(location.href).searchParams.has('room')");
   await until(second, "!new URL(location.href).searchParams.has('room')");

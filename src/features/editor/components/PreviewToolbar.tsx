@@ -28,11 +28,7 @@ export function PreviewToolbar({
       role="group"
       aria-label="미리보기 편집 도구"
     >
-      <div
-        className="preview-edit-tools"
-        role="group"
-        aria-label="컴포넌트 선택"
-      >
+      <div className="preview-edit-tools" role="group" aria-label="요소 선택">
         {SLIDE_ELEMENTS.map((element) => (
           <button
             key={element}

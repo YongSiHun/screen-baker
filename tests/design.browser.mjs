@@ -1,4 +1,4 @@
-﻿import { before, after, describe, it } from 'node:test';
+import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -793,4 +793,28 @@ it('centers the HTML viewport between the side panels', async () => {
     new URL('../.verification/canvas-centered.png', import.meta.url),
     Buffer.from(shot.data, 'base64'),
   );
+});
+
+it('fits the home, editor and help pages within narrow viewports', async () => {
+  for (const width of [360, 768, 1280]) {
+    for (const path of ['/', '/screenshot', '/design', '/guide', '/faq']) {
+      const size = await run(`
+        const route=document.createElement('iframe');
+        route.style.cssText='width:${width}px;height:800px;border:0';
+        route.src=${JSON.stringify(path)};
+        await new Promise(resolve=>{route.onload=resolve;document.body.append(route)});
+        const d=route.contentDocument;
+        for(let i=0;i<100&&!d.querySelector('main');i++) await new Promise(resolve=>setTimeout(resolve,20));
+        await d.fonts.ready;
+        const result={loaded:!!d.querySelector('main'),overflow:d.documentElement.scrollWidth-d.documentElement.clientWidth};
+        if(result.overflow>1) result.outside=[...d.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>d.documentElement.clientWidth+1).slice(0,8).map(e=>[e.tagName,e.className,Math.round(e.getBoundingClientRect().right)]);
+        route.remove();
+        return result;
+      `);
+      assert.ok(
+        size.loaded && size.overflow <= 1,
+        path + ' at ' + width + ': ' + JSON.stringify(size),
+      );
+    }
+  }
 });

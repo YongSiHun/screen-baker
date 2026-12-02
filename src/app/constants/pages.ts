@@ -1,7 +1,7 @@
 import { GUIDE_ARTICLES } from '../../features/info/content/guides';
 
 export const PAGE_TITLES: Record<string, string> = {
-  '/': '스크린샷 제작과 HTML 화면 디자인',
+  '/': '앱 스크린샷 제작과 HTML 편집',
   '/screenshot': '앱 스크린샷 PNG·ZIP 제작 도구',
   '/design': 'HTML 화면 디자인 편집기',
   '/editor': '앱 스크린샷 PNG·ZIP 제작 도구',
@@ -17,7 +17,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/terms': '이용약관',
 };
 export const PAGE_DESCRIPTIONS: Record<string, string> = {
-  '/': '앱 스크린샷 제작과 HTML 화면 디자인을 브라우저에서 시작하세요.',
+  '/': '앱 화면에 기기 프레임과 문구를 더하거나 HTML 파일의 글자, 색상, 배치를 브라우저에서 편집하세요.',
   '/screenshot':
     '브라우저에서 앱 스크린샷을 업로드하고 템플릿과 설명 문구를 편집해 PNG 또는 ZIP으로 다운로드하세요.',
   '/design':

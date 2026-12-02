@@ -27,14 +27,14 @@ export function SiteLayout() {
           <Brand />
           <nav aria-label="메인 메뉴">
             <Link to="/" className="button small">
-              제작 도구 선택 <span aria-hidden="true">↗</span>
+              편집 도구 선택 <span aria-hidden="true">↗</span>
             </Link>
           </nav>
         </div>
       </header>
       <nav className="content-nav shell" aria-label="제작 도움말">
         <NavLink to="/about">서비스 소개</NavLink>
-        <NavLink to="/guide">사용 방법</NavLink>
+        <NavLink to="/guide">사용 가이드</NavLink>
         <NavLink to="/guides">제작 팁</NavLink>
         <NavLink to="/requirements">플랫폼 규격</NavLink>
         <NavLink to="/faq">FAQ</NavLink>
@@ -43,7 +43,6 @@ export function SiteLayout() {
       <footer className="site-footer shell">
         <div>
           <Brand />
-          <p>작은 앱의 큰 시작을 돕습니다.</p>
         </div>
         <div className="footer-links">
           <Link to="/about">서비스 소개</Link>

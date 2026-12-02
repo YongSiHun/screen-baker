@@ -18,7 +18,7 @@ export function EditorStatus({
   return (
     <>
       <div className="editor-note">
-        <span>새로고침하면 작업이 사라져요. 완료 후 다운로드해주세요.</span>
+        <span>새로고침하거나 탭을 닫기 전에 이미지를 저장하세요.</span>
       </div>
       <div className="download-status" role="status" aria-live="polite">
         {showZipNotice && (

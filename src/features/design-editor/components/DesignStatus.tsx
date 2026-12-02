@@ -13,6 +13,12 @@ export function DesignStatus({
     useShallow((s) => ({ select: s.select, revision: s.revision })),
   );
 
+  const empty = !session.document;
+
+  if (empty) {
+    return null;
+  }
+
   return (
     <footer className="design-status">
       <button disabled={!session.document} onClick={() => setLeft(!left)}>

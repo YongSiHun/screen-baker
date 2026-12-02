@@ -13,7 +13,7 @@ export const SettingsPanel = memo(function SettingsPanel({
   onUploading,
 }: SettingsPanelProps) {
   return (
-    <aside className="settings-panel">
+    <aside id="screenshot-settings" className="settings-panel">
       <div className="panel-heading">
         <h2>디자인 설정</h2>
       </div>

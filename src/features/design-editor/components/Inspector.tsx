@@ -141,16 +141,6 @@ function InspectorView({ session }: { session: DesignSession }) {
           {elements.length ? `${elements.length}개 선택` : '선택 없음'}
         </span>
       </div>
-      <details className="design-inline-guide">
-        <summary>편집 가이드</summary>
-        <p>요소 선택 → 속성 조절 → 드래그로 이동 → 내보내기</p>
-        <p>
-          Ctrl/Cmd+클릭: 다중 선택 · Ctrl/Cmd+Z: 실행 취소
-          <br />
-          Alt+드래그: Flex/Grid 순서·칸 변경
-          <br />각 항목의 ? 버튼에서 설명과 예시를 확인하세요.
-        </p>
-      </details>
       {element ? (
         <>
           {Object.keys(basicLabels)

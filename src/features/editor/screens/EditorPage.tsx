@@ -58,6 +58,10 @@ export function EditorPage() {
         onDismissDone={dismissDone}
         error={error}
       />
+      <nav className="editor-jump" aria-label="편집 영역 이동">
+        <a href="#screenshot-settings">디자인 설정</a>
+        <a href="#main-content">미리보기와 슬라이드</a>
+      </nav>
       <fieldset disabled={busy} className="editor-workspace">
         <SettingsPanel
           kind={preset.device}

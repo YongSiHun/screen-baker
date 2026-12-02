@@ -35,8 +35,7 @@ export function DesignPage() {
   );
   const locked = editingLocked(connection.status);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [left, setLeft] = useState(true);
-  const [right, setRight] = useState(true);
+  const panels = useDesignPanels();
   const input = useRef<HTMLInputElement>(null);
   useDesignShortcuts(session);
   useUnsaved(session);
@@ -145,7 +144,7 @@ export function DesignPage() {
           }
         }}
       >
-        {showPanel(source, left) && (
+        {showPanel(source, panels.left) && (
           <fieldset className="collaboration-fieldset" disabled={locked}>
             <LayersPanel session={session} />
           </fieldset>
@@ -161,42 +160,31 @@ export function DesignPage() {
             <div className="welcome-file" aria-hidden="true">
               &lt;/&gt;
             </div>
-            <h1>화면을 열고, 원하는 대로.</h1>
-            <p>
-              HTML 파일을 여기에 놓아 주세요.
-              <br />
-              요소를 클릭하고 색상, 텍스트, 레이아웃을 다듬을 수 있습니다.
-            </p>
+            <h1>HTML 파일 편집</h1>
+            <p>파일을 여기에 끌어다 놓거나 아래에서 선택하세요.</p>
             <button className="button" onClick={() => input.current?.click()}>
-              HTML 파일 열기 ↗
+              HTML 파일 열기
             </button>
-            <div className="supported-html">
-              <b>단일 파일, 브라우저 안에서 안전하게</b>
+            <details className="supported-html">
+              <summary>지원하는 파일 · HTML 한 개, 최대 8MB</summary>
               <p>
                 내장 CSS · Flex / Grid · 미디어 쿼리 · SVG · Data URL 이미지
                 <br />
                 외부 CSS·폰트·이미지, JavaScript, CDN, ZIP 프로젝트는 지원하지
                 않습니다.
                 <br />
-                최대 8MB / 10,000개 요소 · 자동 저장 없이 현재 탭에서만
-                편집됩니다.
+                파일 하나에 요소를 최대 10,000개까지 포함할 수 있습니다.
               </p>
-            </div>
+            </details>
           </main>
         )}
-        {showPanel(source, right) && (
+        {showPanel(source, panels.right) && (
           <fieldset className="collaboration-fieldset" disabled={locked}>
             <Inspector session={session} />
           </fieldset>
         )}
       </div>
-      <DesignStatus
-        session={session}
-        left={left}
-        right={right}
-        setLeft={setLeft}
-        setRight={setRight}
-      />
+      <DesignStatus session={session} {...panels} />
     </div>
   );
 }
@@ -207,4 +195,36 @@ function unsupportedFile(file: File) {
 
 function showPanel(source: string, visible: boolean) {
   return Boolean(source) && visible;
+}
+
+function useDesignPanels() {
+  const [viewport] = useState(() => matchMedia('(max-width: 760px)'));
+  const [panels, update] = useState(() => ({
+    left: !viewport.matches,
+    right: !viewport.matches,
+  }));
+  useEffect(() => {
+    const adapt = () =>
+      update((previous) => ({
+        left: previous.left && !viewport.matches,
+        right: previous.right,
+      }));
+    viewport.addEventListener('change', adapt);
+
+    return () => viewport.removeEventListener('change', adapt);
+  }, [viewport]);
+
+  return {
+    ...panels,
+    setLeft: (left: boolean) =>
+      update((previous) => ({
+        left,
+        right: previous.right && !(left && viewport.matches),
+      })),
+    setRight: (right: boolean) =>
+      update((previous) => ({
+        right,
+        left: previous.left && !(right && viewport.matches),
+      })),
+  };
 }

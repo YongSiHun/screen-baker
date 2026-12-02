@@ -37,7 +37,6 @@
   --space-6: 24px;
   --space-8: 32px;
   /* 데스크톱 레이아웃 고정 · 작은 뷰포트 스크롤 */
-  --app-min-width: 1280px;
   --app-min-height: 800px;
   font-family: Pretendard, system-ui, sans-serif;
   color: #0f172a;
@@ -239,7 +238,7 @@ select {
   color: #64748b;
 }
 .editor {
-  min-width: var(--app-min-width);
+  min-width: 0;
   min-height: max(100vh, var(--app-min-height));
   min-height: max(100svh, var(--app-min-height));
   background: #f7f9fc;
@@ -1697,4 +1696,64 @@ select {
 .download-toast button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+@media (max-width: 1279px) {
+  .editor-workspace {
+    grid-template-columns: minmax(240px, 28%) minmax(0, 1fr);
+  }
+  .editor-header {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .editor-main {
+    padding: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-panel {
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .preview-caption {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .editor-note {
+    padding-inline: 16px;
+  }
+  .editor-header .preset-select select {
+    max-width: min(290px, 90vw);
+  }
+}
+
+.editor-jump {
+  display: none;
+}
+@media (max-width: 760px) {
+  .editor-jump {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: white;
+    border-block: 1px solid #e2e8f0;
+  }
+  .editor-jump a {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    color: #1d4ed8;
+  }
+  #screenshot-settings,
+  .editor-main {
+    scroll-margin-top: 48px;
+  }
 }

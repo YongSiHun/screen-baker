@@ -139,7 +139,7 @@ function SharePanel({
 
   return (
     <section className="collaboration-panel" aria-label="디자인 공유">
-      <b>함께 화면 편집</b>
+      <b>함께 편집</b>
       <button
         type="button"
         className="collaboration-panel-close"
@@ -148,10 +148,10 @@ function SharePanel({
       >
         ×
       </button>
-      <p>초대 링크로 함께 수정할 수 있습니다.</p>
+      <p>초대 링크를 받은 사람은 같은 HTML 문서를 편집할 수 있습니다.</p>
       <p>
-        협업모드를 중지하면 세션이 초기화되고 서버 데이터가 즉시 삭제됩니다.
-        초대 링크도 만료됩니다.
+        함께 편집을 종료하면 서버에 저장된 문서가 즉시 삭제됩니다. 초대 링크도
+        만료됩니다.
       </p>
       <MockNotice />
       {!shared && <CreateButton controller={controller} session={session} />}
@@ -226,7 +226,7 @@ function Invitation({
   const copy = async () => {
     try {
       await controller?.copyInvitation();
-      setMessage('공유 링크를 복사했습니다.');
+      setMessage('초대 링크를 복사했습니다.');
     } catch {
       setMessage('복사하지 못했습니다. 아래 링크를 선택해 복사해 주세요.');
     }
@@ -244,7 +244,7 @@ function Invitation({
             value={controller?.invitationUrl() || ''}
             onFocus={(event) => event.currentTarget.select()}
           />
-          <button onClick={() => void copy()}>공유 링크 복사</button>
+          <button onClick={() => void copy()}>초대 링크 복사</button>
         </div>
       </div>
       {message && <p role="status">{message}</p>}
@@ -322,7 +322,7 @@ function EndSharingAction({
   const [error, setError] = useState('');
   const end = async () => {
     const confirmed = window.confirm(
-      '협업모드를 중지하고 서버 데이터를 즉시 삭제할까요? 모든 참여자의 연결과 초대 링크가 종료됩니다. 서버 데이터는 복구할 수 없으며, 현재 화면은 각자의 브라우저에 남습니다.',
+      '함께 편집을 종료하고 서버 데이터를 즉시 삭제할까요? 모든 참여자의 연결과 초대 링크가 종료됩니다. 서버 데이터는 복구할 수 없으며, 현재 화면은 각자의 브라우저에 남습니다.',
     );
 
     const cancelled = !confirmed;
@@ -350,7 +350,7 @@ function EndSharingAction({
         disabled={ending}
         onClick={() => void end()}
       >
-        {ending ? '서버 데이터 삭제 중…' : '협업모드 중지'}
+        {ending ? '서버 데이터 삭제 중…' : '함께 편집 종료'}
       </button>
       {error && <p role="alert">{error}</p>}
     </>

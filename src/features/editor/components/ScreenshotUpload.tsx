@@ -16,7 +16,7 @@ function uploadHint(image: ReturnType<typeof getSlideImage>, kind: DeviceKind) {
   const hasNoImage = image === undefined;
 
   if (hasNoImage) {
-    return '한 장으로 모든 기기 규격 생성 · 여러 장 선택 가능';
+    return '여러 장을 선택하면 슬라이드가 한 장씩 추가됩니다.';
   }
 
   const isReusedImage = image.reused;
@@ -125,5 +125,5 @@ export function ScreenshotUpload({
 }
 
 function UploadLabel({ busy }: { busy: boolean }) {
-  return <b>{busy ? '이미지 읽는 중…' : '클릭 또는 드래그하여 업로드'}</b>;
+  return <b>{busy ? '이미지 읽는 중…' : '이미지 선택 또는 여기에 놓기'}</b>;
 }

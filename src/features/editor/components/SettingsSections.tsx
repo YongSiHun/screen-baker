@@ -63,7 +63,7 @@ export function TextSettings() {
   return (
     <section>
       <h3>
-        <span>03</span> 메시지
+        <span>03</span> 제목과 부제목
       </h3>
       <label className="field">
         제목 <span>{title.length}/120</span>

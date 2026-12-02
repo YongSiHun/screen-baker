@@ -35,7 +35,9 @@ export function DesignToolbar({
       <Link to="/" className="design-home" title="홈으로 이동">
         <img src="/logo.svg" width="30" height="30" alt="Screen Baker 홈" />
       </Link>
-      <button onClick={() => input.current?.click()}>HTML 열기</button>
+      {source && (
+        <button onClick={() => input.current?.click()}>HTML 파일 열기</button>
+      )}
       <input
         ref={input}
         className="sr-only"
@@ -47,7 +49,7 @@ export function DesignToolbar({
         }}
       />
       <span className="design-filename" title={session.filename}>
-        {session.filename || '화면 디자인'}
+        {session.filename || 'HTML 편집기'}
         {unsavedChanges(session) && ' •'}
       </span>
       <div className="toolbar-divider" />
@@ -122,34 +124,20 @@ export function DesignToolbar({
         <option value="" disabled>
           사용자 지정
         </option>
-        <option value="1440">Desktop</option>
-        <option value="768">Tablet</option>
-        <option value="375">Mobile</option>
+        <option value="1440">데스크톱</option>
+        <option value="768">태블릿</option>
+        <option value="375">휴대폰</option>
       </select>
-      <input
-        aria-label="뷰포트 너비"
-        type="number"
-        min="240"
-        max="3840"
+      <ViewportDimension
+        label="뷰포트 너비"
         value={state.width}
-        onChange={(event) =>
-          state.update({
-            width: Math.max(240, Math.min(3840, Number(event.target.value))),
-          })
-        }
+        change={(value) => state.update({ width: value })}
       />
       <span>×</span>
-      <input
-        aria-label="뷰포트 높이"
-        type="number"
-        min="240"
-        max="3840"
+      <ViewportDimension
+        label="뷰포트 높이"
         value={state.height}
-        onChange={(event) =>
-          state.update({
-            height: Math.max(240, Math.min(3840, Number(event.target.value))),
-          })
-        }
+        change={(value) => state.update({ height: value })}
       />
       <PreviewButton available={Boolean(session.document)} />
       <CollaborationControls controller={collaboration} session={session} />
@@ -179,5 +167,41 @@ function PreviewButton({ available }: { available: boolean }) {
         </span>
       )}
     </span>
+  );
+}
+
+function ViewportDimension({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: number;
+  change: (value: number) => void;
+}) {
+  return (
+    <input
+      key={value}
+      aria-label={label}
+      type="number"
+      min="240"
+      max="3840"
+      defaultValue={value}
+      onKeyDown={(event) => {
+        const commit = event.key === 'Enter';
+
+        if (commit) {
+          event.currentTarget.blur();
+        }
+      }}
+      onBlur={(event) => {
+        const field = event.currentTarget;
+        const next = Number.isFinite(field.valueAsNumber)
+          ? Math.min(3840, Math.max(240, Math.round(field.valueAsNumber)))
+          : value;
+        field.value = String(next);
+        change(next);
+      }}
+    />
   );
 }
