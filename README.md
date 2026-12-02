@@ -6,10 +6,9 @@
 - AI가 만든 단일 HTML을 업로드해 요소별 디자인을 편집하고 HTML/PNG/JPEG로 내보내기
 - 브라우저에서 로컬 처리 · 회원가입 및 별도 백엔드 없이 사용
 
-![alt text](docs/screen-baker-cover.png)
-![alt text](docs/screen-baker-01-upload.png)
-![alt text](docs/screen-baker-02-design.png)
-![alt text](docs/screen-baker-03-export.png)
+<a href="public/social-preview.png">
+  <img src="public/thumbnail.png" width="360" alt="스토어용 앱 스크린샷 제작과 HTML 편집 기능 미리보기" />
+</a>
 
 ## 기술스택
 
