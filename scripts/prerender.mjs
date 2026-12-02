@@ -26,7 +26,12 @@ try {
   const { structuredDataJson } = await server.ssrLoadModule(
     '/src/features/info/structuredData.ts',
   );
-  const base = await readFile('dist/index.html', 'utf8');
+  const shell = await readFile('dist/index.html', 'utf8');
+  await writeFile('dist/design.html', shell);
+  const base = shell.replace(
+    '</head>',
+    '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7225723390864149" crossorigin="anonymous" data-baker-advertising></script>\n</head>',
+  );
   const addStructuredData = (html, pathname) => {
     const json = structuredDataJson(pathname, origin);
 
