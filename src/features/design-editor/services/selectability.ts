@@ -3,7 +3,10 @@ const resources =
   'style,title,meta,link,defs,linearGradient,radialGradient,stop,clipPath,mask,pattern,symbol,marker,filter';
 
 export function isDesignElement(element: Element): boolean {
-  return !element.closest(resources);
+  return (
+    !element.closest(resources) &&
+    !element.parentElement?.closest('svg[aria-hidden="true"],svg.icon')
+  );
 }
 
 export function canMoveElement(element: Element): boolean {

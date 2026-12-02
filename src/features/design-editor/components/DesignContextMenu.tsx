@@ -80,10 +80,16 @@ export function DesignContextMenu({
       <button
         disabled={!session.canEdit()}
         onClick={() =>
-          run(() => state.select(session.duplicate(state.selected)))
+          run(() => {
+            const cut = session.cut(state.selected);
+
+            if (cut) {
+              state.select([]);
+            }
+          })
         }
       >
-        복제 <small>Ctrl+D</small>
+        잘라내기 <small>Ctrl+X</small>
       </button>
       <button
         disabled={!session.canEdit()}

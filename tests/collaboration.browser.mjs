@@ -30,6 +30,19 @@ async function until(target, code) {
   );
 }
 
+async function enterPassword(tab, password) {
+  await until(
+    tab,
+    "!!document.querySelector('dialog[open] input[type=password]')",
+  );
+  await run(tab, "document.querySelector('dialog[open] input').select();");
+  await tab.send('Input.insertText', { text: password });
+  await run(
+    tab,
+    "document.querySelector('dialog[open] form').requestSubmit();",
+  );
+}
+
 async function anotherTab() {
   const { targetId } = await b.send('Target.createTarget', {
     url: origin + '/design',
@@ -413,6 +426,11 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
   );
   await run(
     b,
+    "document.querySelector('.collaboration-panel input[type=password]').focus();",
+  );
+  await b.send('Input.insertText', { text: 'sample password' });
+  await run(
+    b,
     "document.querySelector('.collaboration-panel .button').click();",
   );
   await until(
@@ -420,7 +438,7 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
     "document.querySelector('.collaboration-connection')?.textContent.includes('연결 완료')",
   );
   const link = await b.evaluate('location.href');
-  assert.match(link, /\?room=.*#token=/);
+  assert.match(link, /\?room=.*#locked=/);
   await until(b, "!document.querySelector('.collaboration-panel')");
   assert.equal(
     await b.evaluate(
@@ -456,7 +474,9 @@ test('editor UI creates/copies full invitations and renders remote cursors acros
   );
   await until(b, "!document.querySelector('.collaboration-panel')");
   await second.send('Page.navigate', { url: link });
-  await pause(400);
+  await enterPassword(second, 'incorrect');
+  await until(second, "!!document.querySelector('dialog [role=alert]')");
+  await enterPassword(second, 'sample password');
   await until(
     second,
     "document.querySelector('.collaboration-connection')?.textContent.includes('연결 완료')",
@@ -531,6 +551,7 @@ test('creator can stop collaboration and immediately remove the room while keepi
   await until(second, "!new URL(location.href).searchParams.has('room')");
   assert.match(await b.evaluate('location.href'), /\?room=/);
   await second.send('Page.navigate', { url: oldLink });
+  await enterPassword(second, 'sample password');
   await until(
     second,
     "document.querySelector('.collaboration-connection')?.textContent.includes('연결 완료')",
@@ -591,6 +612,7 @@ test('creator can stop collaboration and immediately remove the room while keepi
     true,
   );
   await second.send('Page.navigate', { url: oldLink });
+  await enterPassword(second, 'sample password');
   await until(
     second,
     "document.querySelector('.collaboration-connection')?.textContent.includes('연결 실패')",

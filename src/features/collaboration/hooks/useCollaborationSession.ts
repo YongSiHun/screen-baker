@@ -30,7 +30,10 @@ export function useCollaborationSession(
     const roomId = new URL(location.href).searchParams.get('room');
     const token = new URLSearchParams(location.hash.slice(1)).get('token');
 
-    if (roomId) {
+    const openInvitation =
+      roomId && !new URLSearchParams(location.hash.slice(1)).has('locked');
+
+    if (openInvitation) {
       void next.join({ roomId, token: token || '' });
     }
 

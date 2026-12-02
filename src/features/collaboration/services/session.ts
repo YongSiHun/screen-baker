@@ -3,6 +3,7 @@ import {
   copyInvitation,
   writeRoomLink,
   clearRoomLink,
+  unlockToken,
 } from '../data/invitation';
 import {
   applyChanges,
@@ -71,7 +72,9 @@ export class CollaborationSession {
     this.ports.onState(patch);
   }
   /** 현재 편집 상태로 공유 세션을 생성한다. */
-  async create() {
+  private invitationPassword = '';
+  async create(password = this.invitationPassword) {
+    this.invitationPassword = password;
     const document = this.session.document;
 
     const documentMissing = !document;
@@ -94,7 +97,8 @@ export class CollaborationSession {
       this.ownerToken = created.ownerToken;
       this.room = { roomId: created.roomId, token: created.token };
       saveOwnership(this.room.roomId, this.ownerToken);
-      this.setLink(this.room);
+      await this.setLink(this.room, password);
+      this.invitationPassword = '';
       this.connect();
     } catch (error) {
       this.fail((error as Error).message);
@@ -117,6 +121,13 @@ export class CollaborationSession {
     document.head.insertBefore(style, document.head.querySelector('style'));
   }
   /** 공유 토큰을 확인하고 협업에 참여한다. */
+  async joinProtected(roomId: string, locked: string, password: string) {
+    const token = await unlockToken(locked, password);
+    await this.join({ roomId, token });
+  }
+  cancelInvitation() {
+    clearRoomLink();
+  }
   async join(room: RoomLink) {
     this.room = room;
     this.ownerToken = readOwnership(room.roomId);
@@ -131,8 +142,8 @@ export class CollaborationSession {
     }
   }
   /** 현재 URL에 방 식별자와 비밀 토큰을 반영한다. */
-  private setLink(room: RoomLink) {
-    writeRoomLink(room);
+  private async setLink(room: RoomLink, password: string) {
+    await writeRoomLink(room, password);
     this.update({ room });
   }
   /** 공유방의 통신 연결을 시작한다. */

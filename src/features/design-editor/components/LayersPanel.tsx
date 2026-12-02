@@ -120,7 +120,7 @@ function LayersPanelView({ session }: { session: DesignSession }) {
         <span>{all.length}</span>
       </div>
       <input
-        aria-label="컴포넌트 검색"
+        aria-label="요소 검색"
         className="layer-search"
         placeholder="레이어 검색…"
         value={query}
@@ -139,7 +139,7 @@ function LayersPanelView({ session }: { session: DesignSession }) {
         className="layer-list"
         ref={listRef}
         role="tree"
-        aria-label="HTML 컴포넌트"
+        aria-label="HTML 요소"
         onScroll={(event) => setTop(event.currentTarget.scrollTop)}
       >
         <div style={{ height: visible.length * 32, position: 'relative' }}>

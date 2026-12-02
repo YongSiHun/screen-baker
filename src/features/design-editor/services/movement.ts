@@ -182,6 +182,12 @@ export function movePosition(
   dy: number,
   scope: EditScope,
 ) {
+  const stationary = !dx && !dy;
+
+  if (stationary) {
+    return;
+  }
+
   session.edit((document) =>
     topElements(document, ids).forEach((element) => {
       const movable = canMoveElement(element);
@@ -191,10 +197,20 @@ export function movePosition(
         return;
       }
 
+      const pinned = [
+        ...element.querySelectorAll<HTMLElement>('[data-sb-moved]'),
+      ].map((child) => ({ child, rect: child.getBoundingClientRect() }));
+      const restoreChildren = () =>
+        pinned.forEach(({ child, rect }) =>
+          compensateMovement(document, child, rect, scope),
+        );
+      element.setAttribute('data-sb-moved', '');
       const shape = svgChild(element) || needsTranslation(element);
+      allowShapeOverflow(element, scope);
 
       if (shape) {
         moveTranslation(document, element, dx, dy, scope);
+        restoreChildren();
 
         return;
       }
@@ -228,8 +244,23 @@ export function movePosition(
         ...scope,
         scope: 'element',
       });
+      restoreChildren();
     }),
   );
+}
+
+function allowShapeOverflow(element: HTMLElement, scope: EditScope) {
+  const viewport = element.parentElement?.closest('svg');
+
+  if (viewport) {
+    applyStyle(
+      element.ownerDocument,
+      [nodeId(viewport)],
+      'overflow',
+      'visible',
+      { ...scope, scope: 'element' },
+    );
+  }
 }
 
 function gridDrop(

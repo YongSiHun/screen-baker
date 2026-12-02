@@ -30,10 +30,12 @@ export function QuickDesign({
       width: s.width,
     })),
   );
+  const showSizeTools = elements.length > 1;
   const element = elements[0];
   const container = elements.every(
     (item) =>
-      !['img', 'input', 'hr', 'br', 'svg', 'path'].includes(item.localName),
+      item.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+      item.childElementCount > 0,
   );
   const computed = element.ownerDocument.defaultView!.getComputedStyle(element);
   const common = (property: string) => {
@@ -213,33 +215,39 @@ export function QuickDesign({
           )}
         </>
       )}
-      <div
-        className="quick-buttons"
-        role="group"
-        aria-label="선택 요소 크기 맞춤"
-      >
-        <HelpAction topic="너비 맞춤">
-          <button
-            disabled={elements.length < 2}
-            title="첫 번째 선택 요소의 실제 너비에 맞춥니다."
-            onClick={() =>
-              perform(() => matchSize(session, state.selected, 'width', state))
-            }
-          >
-            너비 맞춤
-          </button>
-        </HelpAction>
-        <HelpAction topic="높이 맞춤">
-          <button
-            disabled={elements.length < 2}
-            title="첫 번째 선택 요소의 실제 높이에 맞춥니다."
-            onClick={() =>
-              perform(() => matchSize(session, state.selected, 'height', state))
-            }
-          >
-            높이 맞춤
-          </button>
-        </HelpAction>
+      <div hidden={!showSizeTools}>
+        <div
+          className="quick-buttons"
+          role="group"
+          aria-label="선택 요소 크기 맞춤"
+        >
+          <HelpAction topic="너비 맞춤">
+            <button
+              disabled={elements.length < 2}
+              title="첫 번째 선택 요소의 실제 너비에 맞춥니다."
+              onClick={() =>
+                perform(() =>
+                  matchSize(session, state.selected, 'width', state),
+                )
+              }
+            >
+              너비 맞춤
+            </button>
+          </HelpAction>
+          <HelpAction topic="높이 맞춤">
+            <button
+              disabled={elements.length < 2}
+              title="첫 번째 선택 요소의 실제 높이에 맞춥니다."
+              onClick={() =>
+                perform(() =>
+                  matchSize(session, state.selected, 'height', state),
+                )
+              }
+            >
+              높이 맞춤
+            </button>
+          </HelpAction>
+        </div>
       </div>
       <div
         className="quick-buttons"

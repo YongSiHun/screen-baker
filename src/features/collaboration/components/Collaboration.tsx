@@ -187,16 +187,28 @@ function MockNotice() {
 
 /** 현재 문서로 협업방을 생성한다. */
 function CreateButton({ controller, session }: ControlsProps) {
+  const [password, setPassword] = useState('');
   const disabled = !controller || !session.document;
 
   return (
-    <button
-      className="button"
-      disabled={disabled}
-      onClick={() => void controller?.create()}
-    >
-      함께 편집 시작하기
-    </button>
+    <>
+      <label>
+        초대 비밀번호 (선택)
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </label>
+      <button
+        className="button"
+        disabled={disabled}
+        onClick={() => void controller?.create(password)}
+      >
+        함께 편집 시작하기
+      </button>
+    </>
   );
 }
 

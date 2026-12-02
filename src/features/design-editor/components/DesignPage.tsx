@@ -1,3 +1,4 @@
+import { InvitationUnlock } from '../../collaboration/components/InvitationUnlock';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { editingLocked } from '../services/pageState';
 import { DesignToolbar } from './DesignToolbar';
@@ -98,6 +99,7 @@ export function DesignPage() {
 
   return (
     <div className="design-editor">
+      <InvitationUnlock controller={collaboration} />
       <DesignToolbar
         session={session}
         collaboration={collaboration}

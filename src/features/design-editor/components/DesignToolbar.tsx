@@ -68,14 +68,14 @@ export function DesignToolbar({
         ↷
       </button>
       <select
-        aria-label="컴포넌트 추가"
+        aria-label="요소 추가"
         value=""
         disabled={componentDisabled(session, source)}
         onChange={(event) =>
           state.select([session.add(event.target.value, state.selected[0])])
         }
       >
-        <option value="">+ 컴포넌트 추가</option>
+        <option value="">+ 요소 추가</option>
         {ADD_TAGS.map((tag) => (
           <option key={tag} value={tag}>
             {tag === 'div'

@@ -1,4 +1,4 @@
-import { isDesignElement } from '../services/selectability';
+import { canMoveElement, isDesignElement } from '../services/selectability';
 import { memo } from 'react';
 import { CanvasOverlays } from './CanvasOverlays';
 import type { Box, CanvasProps } from '../types/canvas';
@@ -38,12 +38,21 @@ function box(element: Element): Box {
   };
 }
 
-function targetElement(event: Event) {
+function targetElement(event: Event, hover = false) {
   const element = (event.target as Element | null)?.closest<HTMLElement>(
     '[data-sb-node]',
   );
 
-  return element && isDesignElement(element) ? element : null;
+  const target =
+    element?.closest<HTMLElement>('svg[aria-hidden="true"],svg.icon') ??
+    element;
+  const selectable = hover ? canHover : canMoveElement;
+
+  return target && selectable(target) ? target : null;
+}
+
+function canHover(target: Element) {
+  return target !== target.ownerDocument.body && isDesignElement(target);
 }
 
 /** 격리된 편집 화면과 협업 오버레이를 연결한다. */
@@ -122,7 +131,7 @@ function DesignCanvasView({ session, source, collaboration }: CanvasProps) {
         x: event.clientX + document.defaultView!.scrollX,
         y: event.clientY + document.defaultView!.scrollY,
       });
-      const element = targetElement(event);
+      const element = targetElement(event, true);
       const id = element ? nodeId(element) : '';
 
       const changed = id !== hoveredId;

@@ -479,3 +479,25 @@ it('retains the editing connection and uploaded DOM after Fast Refresh', async (
     original,
   );
 });
+
+it('keeps a moved heading in place when its section is dragged afterwards', async () => {
+  await openFile(source, '.intro h1');
+  const result = await run(`
+    const {prepareMovement,movePosition}=await import('/src/features/design-editor/services/movement.ts');
+    const d=document.querySelector('iframe').contentDocument;
+    const session={document:d,edit:fn=>fn(d)};
+    const scope={scope:'element',responsive:false,width:370};
+    const heading=d.querySelector('.intro h1'),section=heading.parentElement;
+    function move(element,x,y) {
+      const ids=[element.getAttribute('data-sb-node')];
+      prepareMovement(session,ids,scope);
+      movePosition(session,ids,x,y,scope);
+    }
+    move(heading,15,8);
+    const before=heading.getBoundingClientRect(), parent=section.getBoundingClientRect();
+    move(section,30,20);
+    const after=heading.getBoundingClientRect(), moved=section.getBoundingClientRect();
+    return [after.x-before.x,after.y-before.y,moved.x-parent.x,moved.y-parent.y].map(Math.round);
+  `);
+  assert.deepEqual(result, [0, 0, 30, 20]);
+});

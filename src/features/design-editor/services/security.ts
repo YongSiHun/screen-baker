@@ -183,7 +183,7 @@ export function parseHtml(source: string, collaboration = false) {
   elements.forEach((element) => {
     const internal = collaboration
       ? [...element.attributes].filter((a) =>
-          /^data-sb-(node|edits|name|free|priority|collaboration)$/.test(
+          /^data-sb-(node|edits|name|free|moved|priority|collaboration)$/.test(
             a.name,
           ),
         )

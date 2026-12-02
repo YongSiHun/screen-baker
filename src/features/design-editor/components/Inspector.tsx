@@ -23,6 +23,14 @@ import { ColorField } from './ColorField';
 import { GradientEditor } from './GradientEditor';
 import { QuickDesign } from './QuickDesign';
 
+const basicLabels: Record<string, string> = {
+  width: '너비',
+  height: '높이',
+  'background-color': '배경색',
+  color: '글자색',
+  'font-size': '글자 크기',
+};
+
 function StyleField({
   property,
   elements,
@@ -74,7 +82,9 @@ function StyleField({
   return (
     <div className="style-field">
       <div className="design-help-label">
-        <label htmlFor={'design-' + property}>{property}</label>
+        <label htmlFor={'design-' + property}>
+          {basicLabels[property] ?? property}
+        </label>
         <DesignHelp topic={property} />
       </div>
       <PropertyInput
@@ -143,7 +153,20 @@ function InspectorView({ session }: { session: DesignSession }) {
       </details>
       {element ? (
         <>
-          <ScopeEditor classes={commonClasses(elements)} session={session} />
+          {Object.keys(basicLabels)
+            .filter(
+              (property) =>
+                !['color', 'font-size'].includes(property) ||
+                elements.some((item) => item.textContent?.trim()),
+            )
+            .map((property) => (
+              <StyleField
+                key={state.selected.join() + property}
+                property={property}
+                elements={elements}
+                session={session}
+              />
+            ))}
           <QuickDesign
             session={session}
             elements={elements}
@@ -155,14 +178,18 @@ function InspectorView({ session }: { session: DesignSession }) {
             element={element}
             elements={elements}
           />
-          {PROPERTY_GROUPS.map((group) => (
-            <PropertySection
-              key={group.title}
-              group={group}
-              elements={elements}
-              session={session}
-            />
-          ))}
+          <details>
+            <summary>고급 디자인 속성</summary>
+            <ScopeEditor classes={commonClasses(elements)} session={session} />
+            {PROPERTY_GROUPS.map((group) => (
+              <PropertySection
+                key={group.title}
+                group={group}
+                elements={elements}
+                session={session}
+              />
+            ))}
+          </details>
         </>
       ) : (
         <p className="design-empty-hint">
@@ -395,8 +422,7 @@ function ComponentProperties({
   };
 
   return (
-    <details open>
-      <summary>컴포넌트</summary>
+    <>
       <label>
         <HelpLabel topic="이름">이름</HelpLabel>
         <input
@@ -418,116 +444,119 @@ function ComponentProperties({
           }
         />
       </label>
-      <label>
-        <HelpLabel topic="부모 레이어">부모 레이어</HelpLabel>
-        <select
-          value={element.parentElement?.getAttribute('data-sb-node') || ''}
-          onChange={(event) =>
-            session.reparent(state.selected, event.target.value)
-          }
-        >
-          <option value="">문서</option>
-          {document &&
-            layers(document)
-              .filter((layer) => !state.selected.includes(layer.id))
-              .map((layer) => (
-                <option key={layer.id} value={layer.id}>
-                  {layer.name.slice(0, 45)}
-                </option>
-              ))}
-        </select>
-      </label>
-      <HelpAction topic="자유 배치로 전환">
-        <button
-          onClick={() => {
-            session.free(state.selected, state);
-            state.update({
-              message:
-                '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 이전 배치로 복원 버튼으로 돌아갈 수 있습니다.',
-            });
-          }}
-        >
-          자유 배치로 전환
-        </button>
-      </HelpAction>
-      <HelpAction topic="이전 배치로 복원">
-        <button
-          disabled={
-            !state.selected.some(
-              (id) =>
-                document &&
-                elementById(document, id)?.hasAttribute('data-sb-free'),
-            )
-          }
-          onClick={() => {
-            session.restoreLayout(state.selected);
-            state.update({ message: '자유 배치 전의 배치로 복원했습니다.' });
-          }}
-        >
-          이전 배치로 복원
-        </button>
-      </HelpAction>
-      <p className="design-hint">
-        자유 배치는 문서 흐름에서 분리됩니다. 반응형 화면도 확인하세요.
-      </p>
-      {element.localName === 'img' && (
-        <>
-          <label className="design-file-button">
-            <HelpLabel topic="이미지 교체">이미지 교체</HelpLabel>
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-              onChange={(event) => void replaceImage(event.target.files?.[0])}
-            />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              defaultChecked
-              onChange={(event) =>
+      <details>
+        <summary>요소 설정</summary>
+        <label>
+          <HelpLabel topic="부모 레이어">부모 레이어</HelpLabel>
+          <select
+            value={element.parentElement?.getAttribute('data-sb-node') || ''}
+            onChange={(event) =>
+              session.reparent(state.selected, event.target.value)
+            }
+          >
+            <option value="">문서</option>
+            {document &&
+              layers(document)
+                .filter((layer) => !state.selected.includes(layer.id))
+                .map((layer) => (
+                  <option key={layer.id} value={layer.id}>
+                    {layer.name.slice(0, 45)}
+                  </option>
+                ))}
+          </select>
+        </label>
+        <HelpAction topic="자유 배치로 전환">
+          <button
+            onClick={() => {
+              session.free(state.selected, state);
+              state.update({
+                message:
+                  '자유 배치를 적용했습니다. Absolute 위치는 반응형 문서 흐름에 영향을 줄 수 있습니다. 이전 배치로 복원 버튼으로 돌아갈 수 있습니다.',
+              });
+            }}
+          >
+            자유 배치로 전환
+          </button>
+        </HelpAction>
+        <HelpAction topic="이전 배치로 복원">
+          <button
+            disabled={
+              !state.selected.some(
+                (id) =>
+                  document &&
+                  elementById(document, id)?.hasAttribute('data-sb-free'),
+              )
+            }
+            onClick={() => {
+              session.restoreLayout(state.selected);
+              state.update({ message: '자유 배치 전의 배치로 복원했습니다.' });
+            }}
+          >
+            이전 배치로 복원
+          </button>
+        </HelpAction>
+        <p className="design-hint">
+          자유 배치는 문서 흐름에서 분리됩니다. 반응형 화면도 확인하세요.
+        </p>
+        {element.localName === 'img' && (
+          <>
+            <label className="design-file-button">
+              <HelpLabel topic="이미지 교체">이미지 교체</HelpLabel>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                onChange={(event) => void replaceImage(event.target.files?.[0])}
+              />
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                defaultChecked
+                onChange={(event) =>
+                  session.style(
+                    state.selected,
+                    'aspect-ratio',
+                    event.target.checked ? 'auto' : 'initial',
+                    state,
+                  )
+                }
+              />{' '}
+              <HelpLabel topic="이미지 원본 비율 유지">
+                이미지 원본 비율 유지
+              </HelpLabel>
+            </label>
+          </>
+        )}
+        <label className="design-file-button">
+          <HelpLabel topic="배경 이미지 업로드">배경 이미지 업로드</HelpLabel>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+
+              const missingFile = !file;
+
+              if (missingFile) {
+                return;
+              }
+
+              try {
+                const source = await readImage(file);
                 session.style(
                   state.selected,
-                  'aspect-ratio',
-                  event.target.checked ? 'auto' : 'initial',
+                  'background-image',
+                  `url("${source}")`,
                   state,
-                )
+                );
+              } catch (error) {
+                state.update({ message: (error as Error).message });
               }
-            />{' '}
-            <HelpLabel topic="이미지 원본 비율 유지">
-              이미지 원본 비율 유지
-            </HelpLabel>
-          </label>
-        </>
-      )}
-      <label className="design-file-button">
-        <HelpLabel topic="배경 이미지 업로드">배경 이미지 업로드</HelpLabel>
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-
-            const missingFile = !file;
-
-            if (missingFile) {
-              return;
-            }
-
-            try {
-              const source = await readImage(file);
-              session.style(
-                state.selected,
-                'background-image',
-                `url("${source}")`,
-                state,
-              );
-            } catch (error) {
-              state.update({ message: (error as Error).message });
-            }
-          }}
-        />
-      </label>
-    </details>
+            }}
+          />
+        </label>
+      </details>
+    </>
   );
 }
 
@@ -568,20 +597,22 @@ function PropertySection({
     >
       <summary>{group.title}</summary>
       {open &&
-        group.fields.map((property) => (
-          <StyleField
-            key={
-              state.selected.join() +
-              property +
-              state.scope +
-              state.className +
-              state.responsive
-            }
-            property={property}
-            elements={elements}
-            session={session}
-          />
-        ))}
+        group.fields
+          .filter((property) => !(property in basicLabels))
+          .map((property) => (
+            <StyleField
+              key={
+                state.selected.join() +
+                property +
+                state.scope +
+                state.className +
+                state.responsive
+              }
+              property={property}
+              elements={elements}
+              session={session}
+            />
+          ))}
     </details>
   );
 }
